@@ -76,7 +76,7 @@ const encounterDelay: Partial<Record<EffectKind, number>> = { 'encounter-one': .
 // third hit and the victory on top and the arrival quietest, run −37, unlock −34…−32.
 // A wrong answer has its own soft falling cue (wrong.mp3, AUDIO-FIX-20261206) level with success; bump stays the collision.
 const sampleGain: Partial<Record<EffectKind, number>> = { click: 2, pick: .87, drop: .79, snap: .56, lid: .91, pad: .66, crate: .91,
-  compare: .6, success: .82, reward: .61, bump: .88, error: 1.15,
+  compare: .6, success: .82, reward: .61, bump: .88, error: 1.1,
   step: .25, jump: .4, fall: 1.04, 'unlock-open': .7, 'unlock-shine': .5,
   'encounter-swing': .68, 'encounter-one': .72, 'encounter-two': .55, 'encounter-finish': .97, 'encounter-exit': .32, 'encounter-contact': .92, 'encounter-appear': .47, 'encounter-victory': .51,
   'card-reveal': .86, 'card-epic': .58, 'card-complete': .77 };

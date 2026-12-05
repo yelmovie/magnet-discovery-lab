@@ -69,6 +69,7 @@
 | S3 | 지도 악당 소리 8개: `map-{zap,clank-one,clank-two,hit-heavy,exit,bump,appear,victory}.mp3` | 과학34 공통 효과음 라이브러리(`_shared/sfx-library-20261117`)에서 복사. 원본은 Freesound 제작자 6명(danielpodlovics, saturdaysoundguy, martian, checholio, javapimp, mickleness)과 Kenney RPG·Impact 팩 | 2026-11-14~17. 파일별 제목·제작자·원본 주소: `public/audio/sources.json` `mapEncounters` | CC0 1.0. 라이브러리에서 2026-11-17 원본 페이지 재확인 | `_shared/sfx-library-20261117/CREDITS.md`, `sources.json` (※ `assets/CREDITS.md` 본문에는 이 8개 표가 없고 `sources.json`에만 있음) | 확인됨 |
 | S4 | 성취 카드 소리 5개: `card-{whoosh,reveal,epic,slot,complete}.mp3` | 같은 라이브러리. 원본 Freesound qubodup, ZenithInfinitiveStudios, CogFireStudios, DeltaCode, el_boss | 2026-11-18. `sources.json` `rewardCards` | CC0 1.0 (2026-11-17 재확인) | `assets/CREDITS.md` 「성취 카드」 | 확인됨 |
 | S5 | 지도·달리기 길 소리 3개: `map-open.mp3`, `map-twinkle.mp3`, `run-jump.mp3` | 같은 라이브러리. 원본 Kenney `open_001`, Freesound 1urker, qubodup | 2026-11-19. `sources.json` `mapAndRun` | CC0 1.0 (2026-11-17 재확인) | `assets/CREDITS.md` 「지도 발자국·입구등 열림·달리기 길 소리」 | 확인됨 |
+| S6 | 오답음 1개: `public/audio/wrong.mp3` (2026-12-06 추가) | Claude Code가 코드로 합성(사인파 4배음, 라→미 두 음, 둘째 음 8반음 내림, 4% 비브라토, 저역·고역 필터). 외부 소리·샘플·생성 서비스 안 씀 | 2026-12-06. 합성 스크립트 `assets/source/audio/wrong-cue-20261206.py`(`A3E3-h3`을 48 kHz WAV로 쓴 뒤 ffmpeg로 44.1 kHz 모노 VBR(-q:a 2) MP3 변환), 근거 `docs/reviews/AUDIO-FIX-20261206.md`, 커밋 `f533dff` | 프로젝트용 자체 제작물. 제3자 권리 없음 | `docs/reviews/AUDIO-FIX-20261206.md` | 확인됨 |
 
 파일이 없을 때 쓰는 Web Audio 합성 대체음과 영상 속 합성음은 코드로 만든 소리라 파일이 없다(G28·V1·V2와 같은 자체 제작).
 
