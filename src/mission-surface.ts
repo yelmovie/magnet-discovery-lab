@@ -67,7 +67,7 @@ export class Surface {
   miss(text: string, clues: readonly string[]) {
     const count=Number(this.a.values.puzzleMisses||0)+1,level=puzzleHint(count);this.a.values.puzzleMisses=count;
     this.tell([text,level?clues[Math.min(level,2)-1]:''].filter(Boolean).join(' '));
-    playEffect('bump',this.s.settings);this.c.touch();this.c.meta();
+    playEffect('error',this.s.settings);this.c.touch();this.c.meta();
   }
   button(id: string, fn: () => void) { this.c.root.querySelector(`[data-mission="${id}"]`)?.addEventListener('click', fn); }
   drag(id: string, fallback: Point, end: (p: Point) => void, move?: (p: Point) => void, constrain?: (p: Point) => Point) {

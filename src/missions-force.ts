@@ -32,7 +32,7 @@ export function salvage(v: Surface){
     const i=m.index,bin=bins.findIndex(q=>distance(p,q)<10);
     if(bin<0)return false;
     if(!v.has(`tested-${m.id}`)){v.set(`material-${i}`,pt(m.x,m.y));v.tell(`${m.name}: 분류하기 전에 자석을 물건에 가까이 대거나, 물건을 자석 가까이 가져가 봐.`);return false;}
-    if((bin===0)!==m.magnetic){v.set(`material-${i}`,pt(m.x,m.y));const wrong=m.id==='aluminum'?'알루미늄도 금속이지만 이번 자석에는 붙지 않았어. 관찰한 반응에 맞게 옮겨 줘.':'자석을 따라왔는지 떠올리고 알맞은 분류함에 옮겨 줘.';if(v.a.values.puzzleVersion===1)v.miss(wrong,sortHints);else{v.tell(wrong);playEffect('bump',v.s.settings);}return false;}
+    if((bin===0)!==m.magnetic){v.set(`material-${i}`,pt(m.x,m.y));const wrong=m.id==='aluminum'?'알루미늄도 금속이지만 이번 자석에는 붙지 않았어. 관찰한 반응에 맞게 옮겨 줘.':'자석을 따라왔는지 떠올리고 알맞은 분류함에 옮겨 줘.';if(v.a.values.puzzleVersion===1)v.miss(wrong,sortHints);else{v.tell(wrong);playEffect('error',v.s.settings);}return false;}
     v.mark(`sorted-${m.id}`,`${m.name} 분류`,bin===0?'붙는 재료로 분류했어.':'붙지 않는 재료로 분류했어.');
     if(m.magnetic&&byMagnet)v.mark(`delivered-${m.id}`,`${m.name} 운반`,'자석에 붙은 철 부품을 수리함으로 옮겼어.');
     delete v.a.values[`carry-${m.id}`];

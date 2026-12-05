@@ -63,7 +63,7 @@ const layeredNotes: Voice[] = [];
 let explicitlyPaused = false;
 let installed = false;
 let activated = false;
-const sampleFiles: Partial<Record<EffectKind,string>> = { click:'click',pick:'pick',drop:'drop',compare:'compare',success:'success',reward:'reward',bump:'bump',error:'bump',step:'step',snap:'snap',lid:'lid',pad:'pad',crate:'crate',jump:'run-jump',fall:'map-bump',
+const sampleFiles: Partial<Record<EffectKind,string>> = { click:'click',pick:'pick',drop:'drop',compare:'compare',success:'success',reward:'reward',bump:'bump',error:'wrong',step:'step',snap:'snap',lid:'lid',pad:'pad',crate:'crate',jump:'run-jump',fall:'map-bump',
   'unlock-open':'map-open','unlock-shine':'map-twinkle',
   'encounter-swing':'map-zap','encounter-one':'map-clank-one','encounter-two':'map-clank-two','encounter-finish':'map-hit-heavy',
   'encounter-exit':'map-exit','encounter-contact':'map-bump','encounter-appear':'map-appear','encounter-victory':'map-victory',
@@ -74,8 +74,9 @@ const encounterDelay: Partial<Record<EffectKind, number>> = { 'encounter-one': .
 // Per-cue levels keep each kind within ±2 LU of itself (loudest 100 ms, K-weighted, after the bus; mix standard 2026-12-05,
 // docs/reviews/AUDIO-20261205.md): handling −34…−32, answers −27…−26, cards −33.5…−31, fight −39…−35 with the
 // third hit and the victory on top and the arrival quietest, run −37, unlock −34…−32.
+// A wrong answer has its own soft falling cue (wrong.mp3, AUDIO-FIX-20261206) level with success; bump stays the collision.
 const sampleGain: Partial<Record<EffectKind, number>> = { click: 2, pick: .87, drop: .79, snap: .56, lid: .91, pad: .66, crate: .91,
-  compare: .6, success: .82, reward: .61, bump: .88, error: .88,
+  compare: .6, success: .82, reward: .61, bump: .88, error: 1.15,
   step: .25, jump: .4, fall: 1.04, 'unlock-open': .7, 'unlock-shine': .5,
   'encounter-swing': .68, 'encounter-one': .72, 'encounter-two': .55, 'encounter-finish': .97, 'encounter-exit': .32, 'encounter-contact': .92, 'encounter-appear': .47, 'encounter-victory': .51,
   'card-reveal': .86, 'card-epic': .58, 'card-complete': .77 };
@@ -163,22 +164,50 @@ function setBusLevel(param: AudioParam, value: number) {
   param.cancelScheduledValues(now); param.setValueAtTime(param.value, now); param.setTargetAtTime(value, now, 0.07);
 }
 
+// iPad Safari ignores HTMLMediaElement.volume, so music and film levels go through one gain node per element on the
+// shared context when Web Audio is there (AUDIO-FIX-20261206). An element is connected once; with no context, a failed
+// connection or a cross-origin source (it would play silent without CORS) the old .volume path stays.
+const mediaGains = new WeakMap<HTMLMediaElement, GainNode>();
+function mediaGain(el: HTMLMediaElement) {
+  const known = mediaGains.get(el);
+  // Only a running context: a routed element is silent while its context waits for a gesture, so until then .volume serves.
+  if (known || !context || context.state !== 'running' || typeof context.createMediaElementSource !== 'function' || typeof location === 'undefined') return known;
+  try {
+    const src = el.currentSrc || el.src || el.querySelector('source')?.src || '';
+    if (!src || new URL(src, location.href).origin !== location.origin) return undefined;
+    const gain = context.createGain(); gain.gain.value = el.volume;
+    context.createMediaElementSource(el).connect(gain); gain.connect(context.destination);
+    el.volume = 1; mediaGains.set(el, gain); return gain;
+  } catch { return undefined; }
+}
+/** A media element's level, 0…1 (its gain when routed through Web Audio). */
+export const mediaLevel = (el: HTMLMediaElement) => mediaGains.get(el)?.gain.value ?? el.volume;
+/** Sets a media element's level, 0…1. Callers glide it in small steps; each step settles in about 30 ms. */
+export function setMediaLevel(el: HTMLMediaElement, value: number) {
+  const gain = mediaGain(el);
+  if (!gain || !context) { el.volume = value; return; }
+  const param = gain.gain;
+  if (typeof param.setTargetAtTime !== 'function') { param.value = value; return; }
+  const now = context.currentTime;
+  param.cancelScheduledValues(now); param.setValueAtTime(param.value, now); param.setTargetAtTime(value, now, 0.01);
+}
+
 function settleFade() {
   if (fadeTimer === undefined) return;
   clearInterval(fadeTimer); fadeTimer = undefined;
-  if (music) { music.volume = fadeTarget; if (musicHeld && fadeTarget === 0) music.pause(); }
+  if (music) { setMediaLevel(music, fadeTarget); if (musicHeld && fadeTarget === 0) music.pause(); }
 }
 /** Glide to a level over a fifth of a second so a voice never makes the music jump. */
 function fadeMusic(target: number) {
   if (!music || (fadeTimer !== undefined && target === fadeTarget)) return;
   if (fadeTimer !== undefined) { clearInterval(fadeTimer); fadeTimer = undefined; }
   fadeTarget = target;
-  const player = music, from = player.volume, began = Date.now();
+  const player = music, from = mediaLevel(player), began = Date.now();
   // A stopped player has nothing to glide from.
-  if (player.paused || Math.abs(from - target) < 0.005) { player.volume = target; return; }
+  if (player.paused || Math.abs(from - target) < 0.005) { setMediaLevel(player, target); return; }
   fadeTimer = setInterval(() => {
     const part = Math.min(1, (Date.now() - began) / FADE_MS);
-    if (part >= 1) settleFade(); else player.volume = from + (target - from) * part;
+    if (part >= 1) settleFade(); else setMediaLevel(player, from + (target - from) * part);
   }, 25);
 }
 
@@ -197,7 +226,7 @@ function applyMusic() {
   const level = Math.min(1, settings.musicVolume * THEME_GAIN[theme] * Math.min(1, narration ? VOICE_DUCK : 1, ...ducks.values()));
   if (level === 0) { musicHeld = true; fadeMusic(0); return; }
   const resume = musicHeld && music.paused; musicHeld = false;
-  if (resume) { settleFade(); music.volume = 0; } else fadeMusic(level);
+  if (resume) { settleFade(); setMediaLevel(music, 0); } else fadeMusic(level);
   if (!music.paused || music.ended || musicPlayPending) return;
   musicPlayPending = true;
   const revision = musicRevision, player = music;
@@ -372,7 +401,7 @@ export function playEffect(kind: EffectKind, settings: AudioSettings = current) 
     'card-whoosh':[660,880], 'card-reveal':[659,784,1047], 'card-epic':[523,659,784,1047,1319], 'card-slot':[880,1175], 'card-complete':[523,659,784,1047],
     click: [520, 660], pick: [440, 587], drop: [587, 784], compare: [523, 659, 784],
     success: [523, 659, 784], reward: [523, 659, 784, 1047],
-    bump: [294, 294], error: [294, 294], step: [392], snap: [920, 460], lid: [260], pad: [310], crate: [190, 285], jump: [440, 660], fall: [330, 196],
+    bump: [294, 294], error: [220, 165], step: [392], snap: [920, 460], lid: [260], pad: [310], crate: [190, 285], jump: [440, 660], fall: [330, 196],
     'unlock-open': [392, 587], 'unlock-shine': [1175, 1568],
   };
   const frequencies = notes[kind] ?? notes.click, now = context.currentTime + 0.005 + (encounterDelay[kind] ?? 0);

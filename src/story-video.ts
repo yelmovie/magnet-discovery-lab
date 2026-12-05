@@ -1,6 +1,6 @@
 import { icon } from './art';
 import { questRewards } from './mission-content';
-import { setAudioPaused, setMusicDuck } from './game-audio';
+import { mediaLevel, setAudioPaused, setMediaLevel, setMusicDuck } from './game-audio';
 import './voice-lines';
 import './story-video.css';
 
@@ -107,9 +107,9 @@ export function playStory(id: FilmId, options: StoryOptions): () => void {
   // The film's own track sits at 55% and under a voice at 25%, gliding over 0.2 s instead of jumping.
   let glide = 0;
   const filmLevel = (to: number) => {
-    clearInterval(glide); const from = video.volume, began = performance.now();
-    if (Math.abs(from - to) < .005) { video.volume = to; return; }
-    glide = window.setInterval(() => { const part = Math.min(1, (performance.now() - began) / 200); video.volume = from + (to - from) * part; if (part >= 1) clearInterval(glide); }, 25);
+    clearInterval(glide); const from = mediaLevel(video), began = performance.now();
+    if (Math.abs(from - to) < .005) { setMediaLevel(video, to); return; }
+    glide = window.setInterval(() => { const part = Math.min(1, (performance.now() - began) / 200); setMediaLevel(video, from + (to - from) * part); if (part >= 1) clearInterval(glide); }, 25);
   };
   const hushVoices = () => { for (const voice of voices) voice.pause(); filmLevel(.55); };
   // The cue voices do not go through playNarration, so the film holds the music itself, under its own label,
@@ -202,8 +202,8 @@ export function playStory(id: FilmId, options: StoryOptions): () => void {
   }, { ...on, capture: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden) video.pause(); else if (!cardShown && options.motion && video.paused && video.currentTime > 0) start(); }, on);
 
-  video.muted = !options.effects; video.volume = .55;
-  video.src = `${base}.mp4`;
+  video.muted = !options.effects; video.src = `${base}.mp4`;
+  setMediaLevel(video, .55);
   underVoices();
   skip.focus({ preventScroll: true });
   if (options.motion) start(); else play.hidden = false;

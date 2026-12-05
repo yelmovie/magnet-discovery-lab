@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { disposeAudio, effectRinging, ensureAudio, narrationActive, normalizedAudioSettings, playEffect, playFootstep, playNarration, playUnlock, setAudioPaused, setMusicDuck, setMusicTheme, syncAudioSettings } from '../src/game-audio';
+import { disposeAudio, effectRinging, ensureAudio, mediaLevel, narrationActive, normalizedAudioSettings, playEffect, playFootstep, playNarration, playUnlock, setAudioPaused, setMediaLevel, setMusicDuck, setMusicTheme, syncAudioSettings } from '../src/game-audio';
 
 const gainDouble = () => ({ gain: { value: 0, setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() }, connect: vi.fn(), disconnect: vi.fn() });
 const oscillatorDouble = () => ({ frequency: { value: 0 }, type: 'sine', connect: vi.fn(), disconnect: vi.fn(), start: vi.fn(), stop: vi.fn(), onended: undefined as (() => void) | undefined });
@@ -183,7 +183,7 @@ describe('music and game effects', () => {
     vi.stubGlobal('window',{AudioContext:SampleAudio});vi.stubGlobal('fetch',request);
     playEffect('pick',{music:false,effects:true});
     for(let i=0;i<10;i++)await Promise.resolve();
-    const files=['click','pick','drop','compare','success','reward','bump','step','snap','lid','pad','crate',
+    const files=['click','pick','drop','compare','success','reward','bump','wrong','step','snap','lid','pad','crate',
       'map-zap','map-clank-one','map-clank-two','map-hit-heavy','map-exit','map-bump','map-appear','map-victory',
       'card-whoosh','card-reveal','card-epic','card-slot','card-complete','run-jump','map-open','map-twinkle'];
     expect(request.mock.calls.map(([url])=>url).sort()).toEqual(files.map(name=>`/audio/${name}.mp3`).sort());
@@ -570,5 +570,27 @@ describe('after the final theme ends (2026-11-19)',()=>{
     expect(music.src).toBe('/audio/music/main-theme.mp3');expect(music.currentTime).toBe(5);expect(music.volume).toBeCloseTo(.35);
     // The next finale starts the final theme from the top again.
     announce(true);expect(music.src).toBe('/audio/music/finale-theme.mp3');expect(music.currentTime).toBe(0);
+  });
+});
+
+describe('music and film levels through Web Audio for iPad Safari (AUDIO-FIX-20261206)',()=>{
+  it('routes each same-origin player through one gain node and moves the gain instead of the ignored volume',async()=>{
+    const doc=environment();vi.stubGlobal('location',{href:'https://magnet.test/',origin:'https://magnet.test'});
+    const routed:{el:unknown,gain:ReturnType<typeof gainDouble>}[]=[];
+    class RoutedAudio extends AudioDouble{createMediaElementSource(el:unknown){return{connect:(gain:ReturnType<typeof gainDouble>)=>routed.push({el,gain})};}}
+    vi.stubGlobal('window',{AudioContext:RoutedAudio});
+    ensureAudio({music:true,effects:true});doc.dispatchEvent(new Event('pointerdown'));
+    const music=MusicDouble.instances[0];await Promise.resolve();await Promise.resolve();await Promise.resolve();
+    expect(routed).toHaveLength(1);expect(routed[0].el).toBe(music);expect(music.volume).toBe(1);expect(mediaLevel(music as unknown as HTMLMediaElement)).toBeCloseTo(.35);
+    // A voice lowers the gain (× 0.78) and a film takes it to 0 and pauses; the element volume never moves.
+    const stop=playNarration('/audio/voices/x.mp3');vi.advanceTimersByTime(250);expect(routed[0].gain.gain.value).toBeCloseTo(.273);
+    setMusicDuck('story',true);vi.advanceTimersByTime(250);expect(routed[0].gain.gain.value).toBe(0);expect(music.paused).toBe(true);
+    stop();setMusicDuck('story',false);await Promise.resolve();await Promise.resolve();vi.advanceTimersByTime(250);
+    expect(routed[0].gain.gain.value).toBeCloseTo(.35);expect(music.volume).toBe(1);expect(routed).toHaveLength(1);
+    // A film element is connected once; a cross-origin one keeps the plain volume (no CORS, it would play silent).
+    const film=Object.assign(new MusicDouble(),{src:'https://magnet.test/video/concepts/stage-1.mp4'}) as unknown as HTMLMediaElement;
+    setMediaLevel(film,.55);setMediaLevel(film,.25);expect(routed).toHaveLength(2);expect(film.volume).toBe(1);expect(mediaLevel(film)).toBeCloseTo(.25);
+    const remote=Object.assign(new MusicDouble(),{src:'https://cdn.example/v.mp4'}) as unknown as HTMLMediaElement;
+    setMediaLevel(remote,.55);expect(routed).toHaveLength(2);expect(remote.volume).toBe(.55);
   });
 });
