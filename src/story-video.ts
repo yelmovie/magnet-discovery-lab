@@ -8,8 +8,8 @@ import './story-video.css';
 // (docs/film-captions-20261118: same text and timing as the cues below); the voices are separate mp3s started per cue.
 // While the film plays the DOM caption is only read by screen readers; it shows again when the film fails.
 // Place tags, district stamps and the closing card stay in the DOM, clear of the film's caption zone.
-// The game's BGM keeps playing underneath: main theme for the intro, finale theme for the ending page.
-// It sits at 60% while the film's voices talk and returns to its own level for the closing card.
+// The game's BGM stops while the film is open (mix standard 2026-12-05) and glides back in for the closing card:
+// main theme for the intro, finale theme for the ending page.
 // side 'left' keeps the caption off a clue the shot is pointing at (bottom centre-right).
 type Cue = [start: number, end: number, who: '밀이' | '당이', text: string, side?: 'left'];
 type Film = {
@@ -69,7 +69,8 @@ const pauseIcon ='<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="t
 
 /** Opens the film over the whole screen. Returns an idempotent cleanup. */
 export function playStory(id: FilmId, options: StoryOptions): () => void {
-  setAudioPaused(false);
+  // A line still being read on the screen underneath stops before the film's own voices begin.
+  setAudioPaused(true); setAudioPaused(false);
   const film: Film = films[id], base = `/video/story/${id}`, replay = Boolean(options.replay);
   const app = document.querySelector<HTMLElement>('#app'), appWasInert = app?.inert ?? false;
   const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -100,19 +101,26 @@ export function playStory(id: FilmId, options: StoryOptions): () => void {
   const voiceOn = () => (options.voice ?? options.effects) && !blocked;
   let closed = false, failed = false, cardShown = false, timeout = 0, frameId = 0, lastCue = -2, lastPlace = -1;
   // Cue voices live here, not in playNarration: the film owns the audio while it is open.
-  const voices = film.cues.map((_, i) => { const voice = new Audio(`/audio/voices/story-${id}-${i + 1}.mp3`); voice.preload = 'auto'; voice.volume = .95; return voice; });
+  const voices = film.cues.map((_, i) => { const voice = new Audio(`/audio/voices/story-${id}-${i + 1}-lv.mp3`); voice.preload = 'auto'; voice.volume = .95; return voice; });
   // Media playback can interrupt an existing music player. Restore its saved preference.
   for (const voice of voices) voice.addEventListener('playing', () => setAudioPaused(false), on);
-  const hushVoices = () => { for (const voice of voices) voice.pause(); video.volume = .55; };
-  // The cue voices do not go through playNarration, so the film lowers the music itself, under its own label.
-  // A muted film has no voices, and a paused one or the closing card has none either: the music returns.
-  const underVoices = () => setMusicDuck('story', !closed && !failed && !cardShown && (!video.muted || voiceOn()) && !video.paused);
+  // The film's own track sits at 55% and under a voice at 25%, gliding over 0.2 s instead of jumping.
+  let glide = 0;
+  const filmLevel = (to: number) => {
+    clearInterval(glide); const from = video.volume, began = performance.now();
+    if (Math.abs(from - to) < .005) { video.volume = to; return; }
+    glide = window.setInterval(() => { const part = Math.min(1, (performance.now() - began) / 200); video.volume = from + (to - from) * part; if (part >= 1) clearInterval(glide); }, 25);
+  };
+  const hushVoices = () => { for (const voice of voices) voice.pause(); filmLevel(.55); };
+  // The cue voices do not go through playNarration, so the film holds the music itself, under its own label,
+  // from opening until the closing card. A film with no sound at all leaves the music alone.
+  const underVoices = () => setMusicDuck('story', !closed && !failed && !cardShown && (!video.muted || voiceOn()));
   const speakCue = (cue: number) => {
     hushVoices();
     const voice = voices[cue];
     if (!voice || !voiceOn() || video.paused) return;
-    video.volume = .25; voice.onended = () => { video.volume = .55; };
-    voice.currentTime = 0; void voice.play().catch(() => { video.volume = .55; });
+    filmLevel(.25); voice.onended = () => filmLevel(.55);
+    voice.currentTime = 0; void voice.play().catch(() => filmLevel(.55));
   };
 
   const showCard = () => {
@@ -150,7 +158,7 @@ export function playStory(id: FilmId, options: StoryOptions): () => void {
   const cleanup = () => {
     if (closed) return; closed = true;
     if (frameId) video.cancelVideoFrameCallback(frameId);
-    clearTimeout(timeout); controller.abort(); hushVoices(); underVoices();
+    clearTimeout(timeout); controller.abort(); hushVoices(); clearInterval(glide); underVoices();
     video.pause(); video.removeAttribute('src'); video.load();
     layer.remove();
     if (app) app.inert = appWasInert;
@@ -196,6 +204,7 @@ export function playStory(id: FilmId, options: StoryOptions): () => void {
 
   video.muted = !options.effects; video.volume = .55;
   video.src = `${base}.mp4`;
+  underVoices();
   skip.focus({ preventScroll: true });
   if (options.motion) start(); else play.hidden = false;
   tick();

@@ -26,13 +26,20 @@ const musicFiles: Record<MusicTheme, string> = { main: '/audio/music/main-theme.
 let theme: MusicTheme = 'main';
 // The page asks for a theme; the map finale dialog borrows the player for the final theme while it is open.
 let pageTheme: MusicTheme = 'main', mapFinale = false;
+// Mix standard 2026-12-05 (_shared/AUDIO-MIX-STANDARD-20261205.md), measured with earshot/ebur128:
+// voices -17 LUFS × 0.95; main theme -15.0 LUFS × 0.35 → 7 LU under the voices, under a voice × 0.78 → 9 LU under.
+// The finale theme file is 1.3 LU quieter, so it gets that back. Reading screens sit at × 0.91 (8 LU under).
+const THEME_GAIN: Record<MusicTheme, number> = { main: 1, final: 1.16 };
 // Why the music sits under something else, by label. The quietest label wins and the level
 // returns only when every label is gone, so one owner can never undo another's.
-const VOICE_DUCK = 0.25, STORY_DUCK = 0.6, FADE_MS = 200;
+// A film holds the music at 0: it glides out, pauses, and glides back in from where it stopped.
+const VOICE_DUCK = 0.78, STORY_DUCK = 0, FADE_MS = 250;
+export const READING_DUCK = 0.91;
 const ducks = new Map<string, number>();
 // The final theme plays once. If the learner is still on a final screen when it ends, the main theme
-// carries on at 45% instead of silence; leaving the screen brings back the plain level.
-const AFTER_FINAL = 0.45;
+// carries on at the reading level instead of silence; leaving the screen brings back the plain level.
+const AFTER_FINAL = READING_DUCK;
+let musicHeld = false;
 let finalSpent = false;
 let fadeTimer: ReturnType<typeof setInterval> | undefined, fadeTarget = 0;
 let music: HTMLAudioElement | undefined;
@@ -64,7 +71,14 @@ const sampleFiles: Partial<Record<EffectKind,string>> = { click:'click',pick:'pi
 // The clank lands on the villain's flinch (its squash peaks about 90 ms after the press);
 // the retreat follows the shrinking exit pose. Levels keep a hit above the swing and the arrival quiet.
 const encounterDelay: Partial<Record<EffectKind, number>> = { 'encounter-one': .07, 'encounter-two': .07, 'encounter-finish': .07, 'encounter-exit': .3, 'unlock-shine': .12 };
-const sampleGain: Partial<Record<EffectKind, number>> = { step: .25, jump: .4, fall: .6, 'unlock-open': .7, 'unlock-shine': .5, 'encounter-swing': .5, 'encounter-one': .62, 'encounter-two': .55, 'encounter-finish': .85, 'encounter-exit': .4, 'encounter-contact': .6, 'encounter-appear': .3, 'encounter-victory': .6 };
+// Per-cue levels keep each kind within ±2 LU of itself (loudest 100 ms, K-weighted, after the bus; mix standard 2026-12-05,
+// docs/reviews/AUDIO-20261205.md): handling −34…−32, answers −27…−26, cards −33.5…−31, fight −39…−35 with the
+// third hit and the victory on top and the arrival quietest, run −37, unlock −34…−32.
+const sampleGain: Partial<Record<EffectKind, number>> = { click: 2, pick: .87, drop: .79, snap: .56, lid: .91, pad: .66, crate: .91,
+  compare: .6, success: .82, reward: .61, bump: .88, error: .88,
+  step: .25, jump: .4, fall: 1.04, 'unlock-open': .7, 'unlock-shine': .5,
+  'encounter-swing': .68, 'encounter-one': .72, 'encounter-two': .55, 'encounter-finish': .97, 'encounter-exit': .32, 'encounter-contact': .92, 'encounter-appear': .47, 'encounter-victory': .51,
+  'card-reveal': .86, 'card-epic': .58, 'card-complete': .77 };
 // Fight, card and unlock cues ring out together (four at most); interface feedback and footsteps never cut them.
 const isLayered = (kind: EffectKind) => /^(encounter|card|unlock)-/.test(kind);
 const LAYERED_VOICES = 4;
@@ -142,10 +156,17 @@ function makeContext() {
   } catch { context = undefined; /* Audio availability must never block the activity. */ }
 }
 
+/** Bus levels glide (about 0.2 s to settle) so a voice never makes an effect drop or jump at once. */
+function setBusLevel(param: AudioParam, value: number) {
+  if (!context || typeof param.setTargetAtTime !== 'function') { param.value = value; return; }
+  const now = context.currentTime;
+  param.cancelScheduledValues(now); param.setValueAtTime(param.value, now); param.setTargetAtTime(value, now, 0.07);
+}
+
 function settleFade() {
   if (fadeTimer === undefined) return;
   clearInterval(fadeTimer); fadeTimer = undefined;
-  if (music) music.volume = fadeTarget;
+  if (music) { music.volume = fadeTarget; if (musicHeld && fadeTarget === 0) music.pause(); }
 }
 /** Glide to a level over a fifth of a second so a voice never makes the music jump. */
 function fadeMusic(target: number) {
@@ -173,15 +194,18 @@ function applyMusic() {
     music.onended = () => { if (theme === 'final' && !finalSpent) { finalSpent = true; useTheme('final'); } };
   }
   if (!music) return;
-  fadeMusic(settings.musicVolume * Math.min(1, narration ? VOICE_DUCK : 1, ...ducks.values()));
+  const level = Math.min(1, settings.musicVolume * THEME_GAIN[theme] * Math.min(1, narration ? VOICE_DUCK : 1, ...ducks.values()));
+  if (level === 0) { musicHeld = true; fadeMusic(0); return; }
+  const resume = musicHeld && music.paused; musicHeld = false;
+  if (resume) { settleFade(); music.volume = 0; } else fadeMusic(level);
   if (!music.paused || music.ended || musicPlayPending) return;
   musicPlayPending = true;
-  const revision = musicRevision;
-  // Autoplay denial is retried on the next pointer/key gesture.
-  void music.play().catch(() => {}).finally(() => { if (revision === musicRevision) musicPlayPending = false; });
+  const revision = musicRevision, player = music;
+  // Autoplay denial is retried on the next pointer/key gesture. After a film the music glides back in.
+  void music.play().then(() => { if (revision !== musicRevision || music !== player) return; if (musicHeld) player.pause(); else if (resume) { musicPlayPending = false; applyMusic(); } }, () => {}).finally(() => { if (revision === musicRevision) musicPlayPending = false; });
 }
 
-/** Keep the music under a film's voices (60% unless told otherwise) without touching the saved volume. */
+/** Keep the music under something (a film stops it unless told otherwise) without touching the saved volume. */
 export function setMusicDuck(label: string, active: boolean, level = STORY_DUCK) {
   if (active) ducks.set(label, Math.max(0, Math.min(1, level))); else ducks.delete(label);
   applyMusic();
@@ -234,9 +258,9 @@ function apply() {
   applyMusic();
   if (!context || !effectBus) return;
   const settings = normalizedAudioSettings(current), level = settings.effectsVolume;
-  effectBus.gain.value = EFFECT_GAIN * level * (narration ? 0.3 : 1);
-  if (encounterBus) encounterBus.gain.value = EFFECT_GAIN * level * (narration ? ENCOUNTER_UNDER_VOICE : 1);
-  if (stepBus) stepBus.gain.value = STEP_GAIN * level * (narration ? STEP_UNDER_VOICE : 1);
+  setBusLevel(effectBus.gain, EFFECT_GAIN * level * (narration ? 0.3 : 1));
+  if (encounterBus) setBusLevel(encounterBus.gain, EFFECT_GAIN * level * (narration ? ENCOUNTER_UNDER_VOICE : 1));
+  if (stepBus) setBusLevel(stepBus.gain, STEP_GAIN * level * (narration ? STEP_UNDER_VOICE : 1));
   if (!settings.effects || paused()) { silence(effectVoices); silence(layeredNotes); stopSamples(); }
 }
 
@@ -366,7 +390,7 @@ export function playFootstep() {
   const buffer = sampleBuffers.get('step');
   if (!buffer || !context.createBufferSource) return;
   if (!stepBus) { stepBus = context.createGain(); stepBus.connect(context.destination); }
-  stepBus.gain.value = STEP_GAIN * normalizedAudioSettings(current).effectsVolume * (narration ? STEP_UNDER_VOICE : 1);
+  setBusLevel(stepBus.gain, STEP_GAIN * normalizedAudioSettings(current).effectsVolume * (narration ? STEP_UNDER_VOICE : 1));
   if (stepVoice) { try { stepVoice.stop(); } catch { /* Already over. */ } }
   const source = context.createBufferSource(); source.buffer = buffer;
   // Left and right feet differ a little and no two steps are alike, all within 6% of the recorded speed.
@@ -397,7 +421,7 @@ export function setAudioPaused(value: boolean) {
 
 export function disposeAudio() {
   explicitlyPaused = true; narration?.stop('stopped');
-  settleFade(); ducks.clear(); mapFinale = false; pageTheme = 'main'; finalSpent = false;
+  settleFade(); ducks.clear(); musicHeld = false; mapFinale = false; pageTheme = 'main'; finalSpent = false;
   music?.pause(); music?.remove(); music = undefined; theme = 'main'; musicRevision++; musicPlayPending = false;
   silence(effectVoices); silence(layeredNotes); stopSamples(); sampleBuffers.clear(); sampleLoads.clear(); samplesRequested=false;lastEffect=0;
   cardFanfare = false; stepCount = 0;

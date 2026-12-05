@@ -31,7 +31,7 @@ import { expeditionMarkup, mountExpedition, residents, type ExpeditionHandle } f
 import { bindResidentChat, chatMarkup } from './resident-chat';
 import { openGameSettings } from './game-settings';
 import { playStory, type FilmId } from './story-video';
-import { ensureAudio, syncAudioSettings, playEffect, playNarration, playUnlock, effectRinging, narrationActive, setAudioPaused, setMusicTheme, normalizedAudioSettings, anySoundOn } from './game-audio';
+import { ensureAudio, syncAudioSettings, playEffect, playNarration, playUnlock, effectRinging, narrationActive, setAudioPaused, setMusicTheme, setMusicDuck, READING_DUCK, normalizedAudioSettings, anySoundOn } from './game-audio';
 import { restorationView } from './restoration';
 import { bindPlacement } from './manipulation';
 import { trialPicture, readableRecord } from './trial-records';
@@ -146,6 +146,8 @@ async function startActivity(n: number, practice = false, remember = true) {
 function button(action: string, label: string, style = 'soft', disabled = false) { return `<button class="btn ${style}" data-action="${action}" ${disabled ? 'disabled' : ''}>${label}</button>`; }
 function render() {
   setMusicTheme(page === 'ending' || page === 'certificate' ? 'final' : 'main');
+  // Activity and result-reading screens keep the music a little lower than the map (still 8 LU under the voices).
+  setMusicDuck('reading', page === 'activity' || page === 'core', READING_DUCK);
   document.body.classList.add('quest-mode');
   document.body.classList.toggle('reduce-motion', !s.settings.motion);
   document.body.classList.toggle('activity-mode', page === 'activity');
@@ -599,7 +601,7 @@ function bindCommon() {
         break;
       }
       case 'settings': openSettings(); break;
-      case 'companion': {const parent=b.closest('.quest-companion')!,speech=parent.querySelector<HTMLElement>('.quest-speech')!,open=speech.hidden;speech.hidden=!open;b.setAttribute('aria-expanded',String(open));parent.classList.toggle('is-speaking',open);stopCompanionVoice();if(open)stopCompanionVoice=playNarration(`/audio/voices/mascot-${b.dataset.companionType}-title.mp3`,s.settings);break;}
+      case 'companion': {const parent=b.closest('.quest-companion')!,speech=parent.querySelector<HTMLElement>('.quest-speech')!,open=speech.hidden;speech.hidden=!open;b.setAttribute('aria-expanded',String(open));parent.classList.toggle('is-speaking',open);stopCompanionVoice();if(open)stopCompanionVoice=playNarration(`/audio/voices/mascot-${b.dataset.companionType}-title-lv.mp3`,s.settings);break;}
       case 'retry-save': void flush(); break;
       case 'walk-next': city?.goTo(Math.min(5,s.evidence.length),true); break;
       case 'complete': b.disabled = true; void finishActivity(); break;

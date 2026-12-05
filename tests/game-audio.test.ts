@@ -201,19 +201,25 @@ describe('music and game effects', () => {
 });
 
 describe('music under film voices and the map finale',()=>{
-  it('sits at 60% under a film, lower under a voice, and returns only when every reason is gone',()=>{
+  it('stops under a film, glides back in after it, and returns only when every reason is gone (mix standard 2026-12-05)',async()=>{
     const doc=environment();ensureAudio({music:true,effects:true});doc.dispatchEvent(new Event('pointerdown'));
     const music=MusicDouble.instances[0];expect(music.volume).toBeCloseTo(.35);
-    setMusicDuck('story',true);vi.advanceTimersByTime(250);expect(music.volume).toBeCloseTo(.21);expect(music.paused).toBe(false);
-    const stop=playNarration('/audio/voices/resident-1-hello.mp3');vi.advanceTimersByTime(250);expect(music.volume).toBeCloseTo(.0875);
-    // The voice ending must not undo the film's own label, and the film ending must not undo a voice.
-    stop();vi.advanceTimersByTime(250);expect(music.volume).toBeCloseTo(.21);
-    const again=playNarration('/audio/voices/resident-1-news.mp3');setMusicDuck('story',false);vi.advanceTimersByTime(250);expect(music.volume).toBeCloseTo(.0875);
+    await Promise.resolve();await Promise.resolve();await Promise.resolve();
+    // A film glides the music out over a quarter second, then pauses it where it was.
+    music.currentTime=30;setMusicDuck('story',true);vi.advanceTimersByTime(100);expect(music.volume).toBeLessThan(.35);expect(music.volume).toBeGreaterThan(0);
+    vi.advanceTimersByTime(150);expect(music.volume).toBe(0);expect(music.paused).toBe(true);
+    // A voice during the film keeps it stopped, and the voice ending does not bring it back under the film.
+    const stop=playNarration('/audio/voices/resident-1-hello.mp3');vi.advanceTimersByTime(250);expect(music.paused).toBe(true);
+    stop();vi.advanceTimersByTime(250);expect(music.paused).toBe(true);
+    // The film ending under a voice restarts from the same place at 0 and glides up to the voice level (× 0.78).
+    const again=playNarration('/audio/voices/resident-1-news.mp3');setMusicDuck('story',false);
+    expect(music.paused).toBe(false);expect(music.currentTime).toBe(30);expect(music.volume).toBe(0);
+    await Promise.resolve();await Promise.resolve();vi.advanceTimersByTime(250);expect(music.volume).toBeCloseTo(.273);
     again();vi.advanceTimersByTime(250);expect(music.volume).toBeCloseTo(.35);
     // Repeated renders keep the level and leave no timer behind; pausing lands on the level at once.
-    setMusicDuck('story',true);for(let i=0;i<5;i++)syncAudioSettings({music:true,effects:true});
-    setAudioPaused(true);expect(vi.getTimerCount()).toBe(0);expect(music.volume).toBeCloseTo(.21);
-    setAudioPaused(false);setMusicDuck('story',false);expect(music.play).toHaveBeenCalledTimes(2);
+    setMusicDuck('reading',true,.91);for(let i=0;i<5;i++)syncAudioSettings({music:true,effects:true});
+    setAudioPaused(true);expect(vi.getTimerCount()).toBe(0);expect(music.volume).toBeCloseTo(.3185);
+    setAudioPaused(false);setMusicDuck('reading',false);expect(music.play).toHaveBeenCalledTimes(3);
     disposeAudio();ensureAudio({music:true});doc.dispatchEvent(new Event('pointerdown'));
     expect(MusicDouble.instances.at(-1)!.volume).toBeCloseTo(.35);
   });
@@ -313,12 +319,12 @@ describe('resident dialogue voices',()=>{
     expect(first.src).toBe('/audio/voices/resident-1-hello.mp3');
     // The music glides under the voice instead of jumping.
     vi.advanceTimersByTime(100);expect(music.volume).toBeLessThan(.4);expect(music.volume).toBeGreaterThan(.1);
-    vi.advanceTimersByTime(150);expect(music.volume).toBeCloseTo(.1);
+    vi.advanceTimersByTime(150);expect(music.volume).toBeCloseTo(.312);
     playNarration('/audio/voices/resident-1-news.mp3');
     const second=MusicDouble.instances[2];
     expect(first.paused).toBe(true);expect(first.remove).toHaveBeenCalledOnce();
     stopFirst();expect(second.paused).toBe(false);
-    syncAudioSettings({music:true,effects:true,musicVolume:.8});vi.advanceTimersByTime(250);expect(music.volume).toBeCloseTo(.2);
+    syncAudioSettings({music:true,effects:true,musicVolume:.8});vi.advanceTimersByTime(250);expect(music.volume).toBeCloseTo(.624);
     second.onended!();expect(second.remove).toHaveBeenCalledOnce();vi.advanceTimersByTime(250);expect(music.volume).toBeCloseTo(.8);
     expect(vi.getTimerCount()).toBe(0);
     await Promise.resolve();expect(firstState).not.toHaveBeenCalledWith('playing');
@@ -514,23 +520,42 @@ describe('sound families: footsteps, cards and the unlock cue (2026-11-19)',()=>
   });
 });
 
+describe('bus level changes (mix standard 2026-12-05)',()=>{
+  it('glides back to the level that holds when playback really starts, not the one asked for before',async()=>{
+    const doc=environment();ensureAudio({music:true,effects:true});doc.dispatchEvent(new Event('pointerdown'));
+    const music=MusicDouble.instances[0];await Promise.resolve();await Promise.resolve();await Promise.resolve();
+    setMusicDuck('concept',true);vi.advanceTimersByTime(250);expect(music.paused).toBe(true);
+    // The film closes while a caption line is still read; the line stops before the player has started again.
+    const stop=playNarration('/audio/voices/x.mp3');setMusicDuck('concept',false);stop();
+    await Promise.resolve();await Promise.resolve();vi.advanceTimersByTime(250);expect(music.volume).toBeCloseTo(.35);
+  });
+  it('glides the effect bus under a voice instead of jumping when the browser can schedule it',()=>{
+    const doc=environment();ensureAudio({effects:true});doc.dispatchEvent(new Event('pointerdown'));
+    const gain=AudioDouble.instances[0].gains[0].gain as ReturnType<typeof gainDouble>['gain']&{setTargetAtTime?:ReturnType<typeof vi.fn>;cancelScheduledValues?:ReturnType<typeof vi.fn>};
+    gain.setTargetAtTime=vi.fn();gain.cancelScheduledValues=vi.fn();
+    const stop=playNarration('/audio/voices/x.mp3');
+    expect(gain.cancelScheduledValues).toHaveBeenCalled();expect(gain.setTargetAtTime).toHaveBeenLastCalledWith(expect.closeTo(.048,4),0,.07);
+    stop();expect(gain.setTargetAtTime).toHaveBeenLastCalledWith(expect.closeTo(.16,4),0,.07);
+  });
+});
+
 describe('after the final theme ends (2026-11-19)',()=>{
-  it('carries on with the main theme at 45% on the final screens and returns to the plain level on leaving',()=>{
+  it('carries on with the main theme at the reading level on the final screens and returns to the plain level on leaving',()=>{
     const doc=environment();ensureAudio({music:true});doc.dispatchEvent(new Event('pointerdown'));
     const music=MusicDouble.instances[0];setMusicTheme('final',true);
-    expect(music.src).toBe('/audio/music/finale-theme.mp3');expect(music.volume).toBeCloseTo(.35);
+    expect(music.src).toBe('/audio/music/finale-theme.mp3');expect(music.volume).toBeCloseTo(.406);
     music.currentTime=74;music.ended=true;music.paused=true;music.onended!();
-    expect(music.src).toBe('/audio/music/main-theme.mp3');expect(music.loop).toBe(true);expect(music.paused).toBe(false);expect(music.volume).toBeCloseTo(.1575);
+    expect(music.src).toBe('/audio/music/main-theme.mp3');expect(music.loop).toBe(true);expect(music.paused).toBe(false);expect(music.volume).toBeCloseTo(.3185);
     // Ending to certificate keeps the quiet main theme without a restart; a voice still ducks lower.
     music.currentTime=12;setMusicTheme('final');syncAudioSettings({music:true});
-    expect(music.src).toBe('/audio/music/main-theme.mp3');expect(music.currentTime).toBe(12);expect(music.volume).toBeCloseTo(.1575);
-    const stop=playNarration('/audio/voices/a.mp3');vi.advanceTimersByTime(250);expect(music.volume).toBeCloseTo(.0875);
-    stop();vi.advanceTimersByTime(250);expect(music.volume).toBeCloseTo(.1575);
+    expect(music.src).toBe('/audio/music/main-theme.mp3');expect(music.currentTime).toBe(12);expect(music.volume).toBeCloseTo(.3185);
+    const stop=playNarration('/audio/voices/a.mp3');vi.advanceTimersByTime(250);expect(music.volume).toBeCloseTo(.273);
+    stop();vi.advanceTimersByTime(250);expect(music.volume).toBeCloseTo(.3185);
     setMusicTheme('main');vi.advanceTimersByTime(250);
     expect(music.src).toBe('/audio/music/main-theme.mp3');expect(music.currentTime).toBe(12);expect(music.volume).toBeCloseTo(.35);
     // Replaying the ending starts the final theme again at the plain level.
     setMusicTheme('final',true);expect(music.src).toBe('/audio/music/finale-theme.mp3');expect(music.currentTime).toBe(0);
-    vi.advanceTimersByTime(250);expect(music.volume).toBeCloseTo(.35);
+    vi.advanceTimersByTime(250);expect(music.volume).toBeCloseTo(.406);
   });
 
   it('does the same in the map finale dialog and gives the main theme back at the plain level when it closes',()=>{
@@ -539,8 +564,8 @@ describe('after the final theme ends (2026-11-19)',()=>{
     const announce=(open:boolean)=>doc.dispatchEvent(Object.assign(new Event('map-finale'),{detail:{open}}));
     announce(true);expect(music.src).toBe('/audio/music/finale-theme.mp3');
     music.ended=true;music.paused=true;music.onended!();
-    expect(music.src).toBe('/audio/music/main-theme.mp3');expect(music.paused).toBe(false);expect(music.volume).toBeCloseTo(.1575);
-    setMusicTheme('main');expect(music.volume).toBeCloseTo(.1575);
+    expect(music.src).toBe('/audio/music/main-theme.mp3');expect(music.paused).toBe(false);expect(music.volume).toBeCloseTo(.3185);
+    setMusicTheme('main');expect(music.volume).toBeCloseTo(.3185);
     music.currentTime=5;announce(false);vi.advanceTimersByTime(250);
     expect(music.src).toBe('/audio/music/main-theme.mp3');expect(music.currentTime).toBe(5);expect(music.volume).toBeCloseTo(.35);
     // The next finale starts the final theme from the top again.

@@ -333,7 +333,7 @@ export function ideaView(screen: number, a: Activity, s: Save, preview = false):
     let stopVoice = () => {};
     const speak = () => {
       stopVoice();
-      stopVoice = playNarration(`/audio/voices/workshop-${speaker.id}.mp3`, s.settings, state => {
+      stopVoice = playNarration(`/audio/voices/workshop-${speaker.id}-lv.mp3`, s.settings, state => {
         if (scene) scene.dataset.speaking = String(state === 'playing' && s.settings.motion);
       });
     };
