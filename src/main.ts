@@ -160,7 +160,7 @@ function render() {
     case 'ending': html = endingPage(); break;
     case 'certificate': html = certificatePage(); break;
   }
-  app.innerHTML = `${questHud({ first: page === 'title', homeLabel: page === 'city' ? '시작 화면으로 가요' : '지도로 가요', canBack: backStack.length > 0, teacher:adminOn(), sound:page==='city'?mapSoundOn():undefined, rewards:page==='city'?rewardSlotsHtml(s):undefined })}<main id="main-content" class="page page-${page}">${html}</main>`;
+  app.innerHTML = `${questHud({ first: page === 'title', map: page !== 'city', canBack: backStack.length > 0, teacher:adminOn(), sound:page==='city'?mapSoundOn():undefined, rewards:page==='city'?rewardSlotsHtml(s):undefined })}<main id="main-content" class="page page-${page}">${html}</main>`;
   bindCommon();
   if (page === 'city') void bindCity();
   if (page === 'activity') bindActivity();
@@ -589,7 +589,7 @@ function openSettings() {
 function bindCommon() {
   document.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(b => b.addEventListener('click', () => { const action = b.dataset.action; if(action!=='sound')sound();
     switch (action) {
-      case 'home': void flush(); go(page === 'city' ? 'title' : 'city'); break;
+      case 'home': void flush(); go('title'); break;
       case 'back': void flush(); if (history.state?.depth) history.back(); else goBack(); break;
       case 'start': if (!s.started) { s.started = true; touch(); openFilm('intro', () => go('city')); } else if (s.resume && accessible(s, s.resume)) startActivity(s.resume); else if (s.final.report && !s.final.complete && s.evidence.length === 5) go('core'); else go('city'); break;
       case 'new': if (adminOn()) { notify('전체 해금을 끈 뒤 새 탐험을 시작해줘.'); break; } showModal(`<h2>새로운 탐험을 시작할까?</h2><p>이 기기에 저장된 실험 기록과 도시 복구 진행이 초기화돼.</p><div class="modal-actions">${button('modal-close', '돌아가기')}<button class="btn danger" id="confirm-new">기록 지우고 새로 시작</button></div>`, '새로 시작 확인'); document.querySelector('#confirm-new')?.addEventListener('click', () => void restartExploration(true)); break;

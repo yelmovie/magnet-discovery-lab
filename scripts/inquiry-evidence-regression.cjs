@@ -140,7 +140,7 @@ async function teacherPreview(){
   await tools();await p.locator('[data-settings-action="admin"]').click();await p.locator('.quest-city').waitFor();
   await p.locator('[data-map-overview]').click();await p.locator('[data-place="0"]').click();await p.locator('#experiment-root.screen-1').waitFor({timeout:25000});
   assert.equal(await action(p,'complete').isEnabled(),true,'preview moves on freely before any choice');await action(p,'complete').click();await p.locator('#experiment-root.screen-2').waitFor();
-  await action(p,'home').click();await p.locator('.quest-city').waitFor();
+  await action(p,'city').click();await p.locator('.quest-city').waitFor();
   await tools();await p.locator('[data-settings-action="reset"]').click();await p.locator('[data-confirm="reset"]').click();await p.waitForTimeout(900);
   assert.equal(JSON.stringify(await save(p)),before,'preview reset leaves the student save');
   await tools();await p.locator('[data-settings-action="admin"]').click();await p.waitForTimeout(700);
@@ -189,7 +189,7 @@ async function regressions(){
     const {context,page:p}=await open(viewport);await resume(p,at(8));
     for(let i=0;i<40;i++)await p.locator('[data-drag="controller"]').press('ArrowUp');await p.locator('[data-drag="controller"]').press('Enter');await settled(p);
     const box=await p.locator('[data-drag="controller"]').boundingBox(),covered=[];
-    for(const selector of ['[data-action="home"]','[data-action="back"]','[data-action="settings"]','[data-demo="toggle"]','.bench-view-toggle']){
+    for(const selector of ['[data-action="home"]','[data-action="back"]','.quest-hud [data-action="city"]','[data-action="settings"]','[data-demo="toggle"]','.bench-view-toggle']){
       if(!await p.locator(selector).count())continue;const b=await p.locator(selector).first().boundingBox();
       if(b&&box.x<b.x+b.width&&box.x+box.width>b.x&&box.y<b.y+b.height&&box.y+box.height>b.y)covered.push(selector);
     }

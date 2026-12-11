@@ -357,10 +357,12 @@ async function teacherUnlock(){
     await page.getByText('교사용 도구',{exact:true}).click();
   };
   await begin(1);
-  await action('home');await action('home');
+  assert.deepEqual(await page.locator('.quest-hud-left [data-action]').evaluateAll(l=>l.map(b=>b.dataset.action)),['home','back','city'],'activity HUD: home, back, map');
+  await action('home');
   const student=await save();
   await tools();await page.locator('[data-settings-action="admin"]').click();
   await page.locator('.quest-city').waitFor();
+  assert.equal(await page.locator('.quest-hud [data-action="city"]').count(),0,'the map itself has no map button');
   assert.equal(await page.locator('.expedition-building.locked').count(),0);
   assert.equal(await page.locator('.expedition-building.available').count(),6);
   assert.equal(await page.locator('.modal-backdrop').count(),0,'unlock opens the whole map without a stage picker');
@@ -374,7 +376,7 @@ async function teacherUnlock(){
   await page.locator('#experiment-root.screen-8').waitFor();
   // Since 2026-11-13 the delivery needs a real cart run before its concept video, even when unlocked.
   assert.equal(await page.locator('[data-action="complete"]').isEnabled(),false,'unlocked delivery still waits for a real cart run');
-  await action('home');await page.locator('.quest-city').waitFor();
+  await action('city');await page.locator('.quest-city').waitFor();
   await page.locator('[data-map-overview]').click();
   await page.locator('[data-place="4"]').click();
   await page.locator('#experiment-root.screen-9').waitFor({timeout:25000});

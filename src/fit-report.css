@@ -117,7 +117,7 @@
   }
 }
 
-/* Layout balance (2026-11-18): the HUD home button (지도로 가요) already goes to the city, so the report and
+/* Layout balance (2026-11-18): the HUD map button (지도로 가요) already goes to the city, so the report and
    certificate keep only their own actions. On large screens the report is drawn larger and the
    certificate sheet may grow past the old 1500px stage. */
 #app .report-actions [data-action="city"], #app .certificate-actions [data-action="city"] { display: none; }
