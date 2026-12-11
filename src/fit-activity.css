@@ -246,7 +246,7 @@ body.quest-mode #app .lab-coach .coach-bubble:not([hidden]),body.quest-mode #app
   body.quest-mode #app:has(.quest-activity) {min-width:0;height:100dvh;}
   body.quest-mode #app .quest-activity {--fit-tool-row:51px;min-height:0;}
   body.quest-mode #app .quest-activity:has(.play-inquiry[data-phase="experiment"]):not(:has(.bench-wide)) .mission-head {
-    top:4px;width:calc(100% - 252px);grid-template-columns:minmax(0,1fr) auto;
+    top:4px;--head-w:calc(100% - 252px);grid-template-columns:minmax(0,1fr) auto;
     grid-template-areas:'q steps' 'next next';gap:0 6px;padding:2px 6px 4px;
   }
   #app .quest-activity:has(.play-inquiry[data-phase="experiment"]) .mission-head .stage-label,

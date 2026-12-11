@@ -12,8 +12,12 @@ body.quest-mode {
 
 /* ── Mission head: kicker, question, steps and the one current action in one plaque ── */
 #app .mission-head {
-  position: absolute; z-index: var(--layer-question); top: 14px; left: 50%; translate: -50% 0;
-  width: min(840px, calc(100% - 320px));
+  position: absolute; z-index: var(--layer-question); top: 14px;
+  /* Nav buttons (2026-12-11): home·back·map sit top-left, so the left edge starts after them when the centred
+     plaque would reach them; the right edge (and the pocket gutter beside it) stays where it was. */
+  --head-w: min(840px, calc(100% - 320px));
+  --nav-clear: calc(var(--hud-inset) + 3 * var(--hud-icon-size) + 3 * var(--space-sm));
+  left: max(var(--nav-clear), calc(50% - var(--head-w) / 2)); right: calc(50% - var(--head-w) / 2);
   display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   grid-template-areas: '. stage count' 'q q q' 'steps steps steps' 'next next next';
   align-items: center; justify-items: center; gap: 6px 8px;
@@ -202,7 +206,7 @@ body.quest-mode .view3d .view3d-note { min-height: 1.45em; margin: 10px 0 0; fon
 }
 
 @media (max-width: 1100px) {
-  #app .mission-head { width: min(760px, calc(100% - 280px)); }
+  #app .mission-head { --head-w: min(760px, calc(100% - 280px)); }
 }
 @media (max-height: 720px) and (min-width: 760px) {
   #app .mission-head { top: 10px; gap: 5px; padding: 6px 14px 9px; }
@@ -224,7 +228,7 @@ body.quest-mode .view3d .view3d-note { min-height: 1.45em; margin: 10px 0 0; fon
   #app .ability-picker :is(legend, p) { grid-column: 1 / -1; }
 }
 @media (max-width: 759px) and (max-aspect-ratio: 1/1) {
-  #app .mission-head { top: 76px; width: calc(100% - 24px); padding: 8px 12px 10px; }
+  #app .mission-head { top: 76px; --head-w: calc(100% - 24px); --nav-clear: 0px; padding: 8px 12px 10px; }
   #app .mission-head .mission-question { font-size: 25px; }
   #app .certificate-border { padding: 10cqw 12cqw 9cqw; }
   #app .certificate-achievements, #app .certificate-bottom .mascot { display: none; }
