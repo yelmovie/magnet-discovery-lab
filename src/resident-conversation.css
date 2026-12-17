@@ -40,17 +40,14 @@ body.quest-mode .modal-backdrop.resident-conversation-backdrop {
   --portrait-width: min(52vw, 490px, 54.9dvh, 432px);
   position: absolute;
   right: 7%;
-  bottom: calc(100% - 7px);
+  /* The portraits end in uneven sleeve and apron edges. Tuck them behind the paper. */
+  bottom: calc(100% - clamp(22px, 5dvh, 38px));
   width: var(--portrait-width);
   aspect-ratio: 9 / 10;
   /* Both poses share one image. Only one half of the sheet is ever painted. */
   background: var(--resident-portrait) left bottom / 200% 100% no-repeat;
   pointer-events: none;
   filter: drop-shadow(0 4px 4px #172d2838);
-}
-/* The lab portrait ends at the wrist on the left. Tuck the edge behind the paper. */
-.resident-stage[data-resident-stage="1"] .resident-stage-character {
-  bottom: calc(100% - clamp(22px, 5dvh, 38px));
 }
 .resident-conversation[data-tone="delighted"] .resident-stage-character { background-position-x: right; }
 @media (prefers-reduced-motion: no-preference) {

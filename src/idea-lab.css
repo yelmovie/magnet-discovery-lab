@@ -138,20 +138,21 @@ body.quest-mode #app .idea-lab.screen-9 { background: #dce7ea; }
   background:linear-gradient(#fff5dfd9,#77513223 31%,#2d2415a6),url('/assets/quest/stage-workshop.webp') center / cover;
   filter:saturate(.83);
 }
+/* Residents stand full length on the workshop floor, so the meeting takes the whole room height and the text sits beside them. */
+.idea-body:has(> .idea-conversations) { align-content:stretch; }
 .idea-conversations {
-  display:grid; gap:clamp(10px,1.8dvh,20px); width:min(100%,1260px); margin:auto; padding:5px;
+  position:relative; align-content:center;
+  display:grid; gap:clamp(10px,1.8dvh,20px); width:min(100%,1260px); margin:0 auto; padding:5px;
   --meeting-edge:#ba955b;
   --meeting-paper:#fff6df;
   --meeting-ink:#483421;
   --meeting-teal:#214c55;
 }
 .idea-conversations [hidden] { display:none !important; }
-.idea-resident-scene {
-  display:grid; grid-template-columns:minmax(110px,38%) minmax(0,1fr);
-  gap:clamp(12px,2vw,32px); align-items:center; min-height:clamp(185px,48dvh,510px);
-}
+.idea-resident-scene, .idea-resident-scene[data-mode='resident'] + .idea-meeting-controls { margin-left:38%; }
+.idea-resident-scene[data-mode='custom'] { margin-left:0; }
 .idea-resident-portrait {
-  width:min(100%,clamp(128px,44dvh,430px)); aspect-ratio:9/10; justify-self:end;
+  position:absolute; bottom:0; left:19%; height:min(100%,980px,85vw); aspect-ratio:4/9; transform:translateX(-50%);
   background:var(--resident-portrait) left bottom / 200% 100% no-repeat;
   filter:drop-shadow(0 10px 14px #271d1666);
 }
@@ -195,8 +196,7 @@ body.quest-mode #app .idea-lab.screen-9 { background: #dce7ea; }
 #app .idea-lab .idea-meeting-controls .btn { background:#fff8e9; color:var(--meeting-teal); border:1px solid var(--meeting-edge); box-shadow:0 3px 0 #261d1759; }
 #app .idea-lab .idea-meeting-controls .btn:not(:disabled):hover { background:#ffedc8; }
 .idea-resident-nav [data-resident-position] { color:#fff9e9; text-shadow:0 1px 2px #251808; font-size:18px; font-weight:700; font-variant-numeric:tabular-nums; }
-.idea-resident-scene[data-mode='custom'] { grid-template-columns:minmax(0,1fr); justify-items:center; }
-.idea-custom-dialogue { width:min(100%,620px); }
+.idea-custom-dialogue { width:min(100%,620px); margin:auto; }
 .idea-custom-dialogue h2 { margin:0; }
 .idea-custom-dialogue form { display:grid; justify-items:start; gap:8px; }
 .idea-custom-dialogue input { border-color:#b29d77; }
@@ -243,8 +243,8 @@ body.quest-mode .idea-lab .idea-example {
 @media (max-width: 620px) {
   .idea-lab.screen-9[data-idea-step='0'] .idea-head { padding: 53px 0 0; }
   .idea-lab.screen-9[data-idea-step='0'] .idea-head .stage-label { display: none; }
-  .idea-resident-scene { grid-template-columns:minmax(0,1fr); gap:0; min-height:0; }
-  .idea-resident-portrait { width:min(48vw,28dvh,180px); justify-self:center; }
+  .idea-resident-scene, .idea-resident-scene[data-mode='resident'] + .idea-meeting-controls { margin-left:0; }
+  .idea-resident-portrait { position:static; height:34dvh; margin:auto; transform:none; }
   .idea-resident-scene[data-mode='resident'] .idea-resident-dialogue::before { left:calc(50% - 7px); top:-8px; transform:rotate(135deg); }
   .idea-conversations { gap:12px; }
   .idea-resident-dialogue { padding:13px; }
@@ -253,7 +253,7 @@ body.quest-mode .idea-lab .idea-example {
 
 @media (max-width: 360px) {
   body.quest-mode #app .idea-lab.screen-9[data-idea-step='0'] .idea-head .stage-label { display:none; }
-  .idea-resident-portrait { width:min(41vw,21dvh); }
+  .idea-resident-portrait { height:28dvh; }
   .idea-resident-dialogue { gap:10px; }
   #app .idea-lab .idea-conversations .idea-resident-nav .btn { gap:5px; padding-inline:8px; }
 }
