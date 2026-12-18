@@ -183,10 +183,11 @@ body.quest-mode #app .idea-lab.screen-9 { background: #dce7ea; }
   display:inline-flex; justify-content:center; align-items:center; gap:7px; min-height:48px;
   padding:6px clamp(10px,1.35vw,20px); font-size:clamp(17px,1.4vw,21px); line-height:1.2;
 }
-#app .idea-lab .idea-conversations :is(.idea-resident-accept,.idea-next) {
+/* .idea-next is a gold quest CTA (dark #493a22 text); only the teal accept button keeps cream text. */
+#app .idea-lab .idea-conversations .idea-resident-accept {
   background:var(--meeting-teal); border:2px solid #173d45; color:#fff9e9; box-shadow:0 3px 0 #14353d;
 }
-#app .idea-lab .idea-conversations :is(.idea-resident-accept,.idea-next):hover:not(:disabled) { background:#2c6168; }
+#app .idea-lab .idea-conversations .idea-resident-accept:hover:not(:disabled) { background:#2c6168; }
 #app .idea-lab .idea-conversations .idea-resident-listen {
   min-height:44px; padding-inline:10px; background:transparent; color:var(--meeting-teal); border:1px solid #b5a788; box-shadow:none;
 }
