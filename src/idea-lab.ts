@@ -76,9 +76,10 @@ function problemStep(i: Idea, preview = false) {
 }
 const evidenceLine = (s: Save, id: string) => { const text = propertyEvidence(s, id); return text ? `<span class="idea-evidence">내 시험 결과 · ${esc(text)}</span>` : ''; };
 function propertyStep(i: Idea, s: Save) {
-  const card = (p: typeof ideaProperties[number]) => `<button type="button" class="idea-choice" data-property="${p.id}" aria-pressed="${i.properties.includes(p.id)}"><small>${p.from}</small><strong>${p.title}</strong>${evidenceLine(s, p.id)}</button>`;
+  // The learner's own result says more than where the property was found, so it takes that line's place.
+  const card = (p: typeof ideaProperties[number], mine = evidenceLine(s, p.id)) => `<button type="button" class="idea-choice" data-property="${p.id}" aria-pressed="${i.properties.includes(p.id)}">${mine ? '' : `<small>${p.from}</small>`}<strong>${p.title}</strong>${mine}</button>`;
   // Two separate groups: what a magnet does to an object, and what two magnets do to each other.
-  return `<div class="idea-property-groups">${propertyKinds.map(kind => `<section class="idea-property-group" data-kind="${kind.id}"><h2 id="idea-kind-${kind.id}">${kind.title}</h2><div class="idea-choices" role="group" aria-labelledby="idea-kind-${kind.id}">${ideaProperties.filter(p => p.kind === kind.id).map(card).join('')}</div></section>`).join('')}</div><p class="idea-problem-line">해결할 불편 · ${esc(problemText(i))}</p>${scienceNoteMarkup(9)}`;
+  return `<div class="idea-property-groups">${propertyKinds.map(kind => `<section class="idea-property-group" data-kind="${kind.id}"><h2 id="idea-kind-${kind.id}">${kind.title}</h2><div class="idea-choices" role="group" aria-labelledby="idea-kind-${kind.id}">${ideaProperties.filter(p => p.kind === kind.id).map(p => card(p)).join('')}</div></section>`).join('')}</div><p class="idea-problem-line">해결할 불편 · ${esc(problemText(i))}</p>${scienceNoteMarkup(9, undefined, false)}`;
 }
 function editor(i: Idea) {
   return `<div class="idea-editor"><div class="idea-palette" role="group" aria-label="부품 스티커">${ideaStickers.map((s, index) => `<button type="button" class="idea-stick" data-sticker="${index}" aria-pressed="false">${paletteIcon(s)}<span>${s.label}</span></button>`).join('')}</div>

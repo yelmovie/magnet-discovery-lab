@@ -19,9 +19,9 @@ export function emphasizeScience(text: string): string {
   return escape(text).replace(terms, term => `<strong class="science-emphasis">${term}</strong>`);
 }
 
-export function scienceNoteMarkup(n: number, a?: { values: Record<string, unknown> }): string {
+export function scienceNoteMarkup(n: number, a?: { values: Record<string, unknown> }, withCheck = true): string {
   const note = n === 2 && a?.values.puzzleVersion === 1
     ? { rule: '자석과 철판이 가까이 마주 보면 덮개를 붙잡아 줘.', check: '자석을 넣어도 덮개가 열리면 철판 자리를 살펴봐. 자석은 그대로 두고 철판을 가까이 옮겨 봐.' }
     : scienceNotes[n - 1];
-  return note ? `<aside class="science-note" aria-label="핵심 개념"><h3>꼭 기억해</h3><p>${emphasizeScience(note.rule)}</p><p class="science-check">${emphasizeScience(note.check)}</p></aside>` : '';
+  return note ? `<aside class="science-note" aria-label="핵심 개념"><h3>꼭 기억해</h3><p>${emphasizeScience(note.rule)}</p>${withCheck ? `<p class="science-check">${emphasizeScience(note.check)}</p>` : ''}</aside>` : '';
 }

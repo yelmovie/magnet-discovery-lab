@@ -111,7 +111,12 @@ describe('자석의 성질 고르기: 두 묶음과 내 시험 결과', () => {
     s.idea = idea({ step9: 1 });
     expect(ideaView(9, emptyActivity(), s).html).not.toContain('내 시험 결과');
     trial(poles, 5, 'pole0S', 'repel', { facing: 'S', hidden: 'S' }); s.activities[5] = poles;
-    expect(ideaView(9, emptyActivity(), s).html).toContain('내 시험 결과 · S극에 S극을 대니 밀려났어.');
+    const choose = ideaView(9, emptyActivity(), s).html;
+    expect(choose).toContain('내 시험 결과 · S극에 S극을 대니 밀려났어.');
+    // A card shows two lines at most: the learner's result takes the place of where the property was found.
+    expect(choose.match(/극의 탑에서 찾은 발견/g)).toHaveLength(1);
+    // The sketch step's instruction stays on the sketch step, not under the property cards.
+    expect(choose).toContain('생활의 불편을 해결'); expect(choose).not.toContain('science-check');
     s.idea = idea({ step9: 2, properties: ['same'] });
     const sketch = ideaView(9, emptyActivity(), s).html;
     expect(sketch).toContain('idea-used'); expect(sketch).toContain('S극에 S극을 대니 밀려났어.');

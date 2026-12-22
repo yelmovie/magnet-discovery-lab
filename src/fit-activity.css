@@ -444,6 +444,7 @@ body.quest-mode #app .quest-activity > .mission-next-action {
 body.quest-mode #app .quest-activity > .mission-next-action:empty,
 body.quest-mode #app .quest-activity:is(:has(.bench-wide),:has(.play-discovery),:has(.puzzle-crisis)) > .mission-next-action { display:none; }
 body.quest-mode #app .quest-activity > .mission-next-action[data-result] { border-color:#93afa1; background:#e6f2e7; color:#204f45; }
+#app .mission-next-action[data-echo] { visibility:hidden; }
 
 /* 3-second rule (2026-11-17): words a learner reads on the play screens stay at 18px or more.
    Scoped to visible labels and buttons; decorative counters and art keep their sizes. */

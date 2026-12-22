@@ -214,14 +214,17 @@ export function bindCoach(root: HTMLElement, n: number, a: Activity, s: Save) {
       lastResult=result;showResult=!!result;clearTimeout(resultTimer);
       if(result)resultTimer=window.setTimeout(()=>{showResult=false;update();},4300);
     }
+    const clue = level === 0 || !state.clues.length ? state.action : state.clues[(level-1)%state.clues.length];
     if(action){
       const message=shared&&showResult?result:state.focus==='complete'?'':state.action;
       if(action.textContent!==message)action.textContent=message;
       action.toggleAttribute('data-result',shared&&showResult);
+      // The open bubble already says this sentence; the pill under the bench would only repeat it.
+      action.toggleAttribute('data-echo',!bubble.hidden&&message===clue);
     }
     helper.querySelector<HTMLButtonElement>('.coach-more')!.disabled=level>=state.clues.length;
     helper.querySelector<HTMLButtonElement>('[data-concept]')!.hidden=!missionReady(n,a,s);
-    helper.querySelector('.coach-clue')!.textContent = level === 0 || !state.clues.length ? state.action : state.clues[(level-1)%state.clues.length];
+    helper.querySelector('.coach-clue')!.textContent = clue;
     root.querySelectorAll('.coach-focus').forEach(el => el.classList.remove('coach-focus'));
     if(!bubble.hidden)nextTarget(state.focus)?.classList.add('coach-focus');
     root.querySelectorAll('.next-action-target').forEach(el => el.classList.remove('next-action-target'));

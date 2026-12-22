@@ -34,9 +34,9 @@ export function puzzleHud(n: number, a: Activity): string {
     <button type="button" class="mission-action" data-mission="crisis-go">출동하기</button></div></div></div>`;
   return card;
 }
-export function bindPuzzleHud(c: Context): void {
+export function bindPuzzleHud(c: Context): () => void {
   const card = c.root.querySelector<HTMLElement>('.puzzle-crisis');
-  if (!card) return;
+  if (!card) return () => {};
   // ElevenLabs recording of the card, matched by the exact task sentence (docs/VOICE-FILL-20261118.json).
   const voice = voiceFor(card.querySelector('.puzzle-crisis-copy p')?.textContent);
   // Activity re-renders rebind the card; the line starts once per card, not on every refresh.
@@ -45,4 +45,6 @@ export function bindPuzzleHud(c: Context): void {
     spoken?.stop(); spoken = undefined; c.a.values.crisisSeen = true; card.remove(); c.touch();
     c.root.querySelector<HTMLElement>('[data-drag]')?.focus({ preventScroll: true });
   });
+  // A refresh draws the card again at once; when no card is left after the redraw, the learner has left the activity and the line stops with it.
+  return () => queueMicrotask(() => { if (!document.querySelector('.puzzle-crisis')) { spoken?.stop(); spoken = undefined; } });
 }

@@ -174,6 +174,6 @@ export function missionView(n: number, a: Activity, s: Save, preview = false): V
       a.values.benchWide=expanded;c.touch();surface.draw();
     });
     for(const view of ['bench','run'] as const)surface.button(`view-${view}`,()=>{a.values.view=view;surface.refresh();});
-    const binders=[inspect,repair,salvage,a.values.liveKeyRescue?liveKeyLab:distanceLab,poles,rings,aquarium,run?bindRunCourse:delivery,design,useDesign];binders[n-1](surface);surface.draw();surface.cleanups.push(bindInquiryPrompts(c,n,()=>surface.draw()));bindPuzzleHud(c);return()=>surface.cleanup();
+    const binders=[inspect,repair,salvage,a.values.liveKeyRescue?liveKeyLab:distanceLab,poles,rings,aquarium,run?bindRunCourse:delivery,design,useDesign];binders[n-1](surface);surface.draw();surface.cleanups.push(bindInquiryPrompts(c,n,()=>surface.draw()));surface.cleanups.push(bindPuzzleHud(c));return()=>surface.cleanup();
   }};
 }
