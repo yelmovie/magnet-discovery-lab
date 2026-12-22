@@ -72,7 +72,11 @@ body.quest-mode #app .quest-text-button { font-family: var(--font-body); }
   margin-bottom: clamp(24px, 9dvh, 110px);
 }
 #app .quest-title-actions .quest-cta { min-width: clamp(220px, 20vw, 290px); min-height: 64px; padding: 12px 24px; font-size: clamp(23px, 2vw, 30px); }
-#app .quest-title-actions .quest-cta-secondary:not(:disabled) { background: #fffbed; border-color: #a69b6d; color: #244e49; box-shadow: 0 5px 0 #a69b6d, 0 8px 12px #173f4726; }
+/* 새로 시작 (2026-12-22): the scenic gold glass reached this button too, so it looked like 이어 하기. It stays the quieter, smaller cream one. */
+body.quest-mode #app .quest-title-actions .quest-cta.quest-cta-secondary:not(.expedition-next):not(:disabled) {
+  align-self: center; min-width: 0; min-height: 52px; padding: 8px 28px; font-size: clamp(19px, 1.6vw, 23px);
+  background: #fffdf5eb; border-color: #8b8a6c; color: #244e49; box-shadow: 0 3px 0 #8b8a6c80, 0 6px 12px #173f4726;
+}
 /* Credit line (2026-11-20): one quiet line in the opening's bottom-right corner. Never a control. */
 #app .quest-title-credit {
   position: absolute; z-index: 4; margin: 0; pointer-events: none; user-select: none; white-space: nowrap;
@@ -171,6 +175,9 @@ body.quest-mode #app .field-pair .bar-magnet { width: 120px; height: 48px; flex:
 /* Small control surfaces have the same visual weight as the inquiry cards. */
 #app .mission-question { border: 1px solid #bec2aa; border-radius: 15px; background: #fffcf2f2; box-shadow: 0 3px 0 #173f471a; pointer-events: none; }
 #app .stage-label { border: 1px solid #bfcaaf; color: #416655; background: #fffbedef; }
+/* Which pair the activity studies (2026-12-22): a magnet and an object, or two magnets. */
+#app .force-kind { font-weight: 800; color: #1d4f49; white-space: nowrap; }
+#app .plaza-puzzle header p .force-kind { margin-right: 6px; padding: 1px 9px; border-radius: 999px; background: #fff1d2; color: #19474a; text-shadow: none; }
 #app .discovery-count { border: 1px solid #a8bc95; background: #e6efd7; color: #3c5f42; }
 #app .mission-next-action { border: 1px solid #bec5a9; border-radius: 12px; font-size: clamp(18px, 1.5vw, 23px); }
 #app .mission-feedback { border: 1px solid #b8bea0; border-radius: 12px; font-size: clamp(18px, 1.5vw, 23px); }

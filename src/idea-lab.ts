@@ -4,7 +4,8 @@ import { icon, mascot } from './art';
 import { record, stageNames, type Activity, type Point, type Save } from './domain';
 import { playEffect, playNarration } from './game-audio';
 import { update, type Context, type View } from './activity-types';
-import { boardLayers, feedbackStickers, ideaCard, ideaProblems, ideaProperties, ideaStickers, paletteIcon, pitchPrompts, problemText, propertyTitles } from './idea-content';
+import { boardLayers, feedbackStickers, ideaCard, ideaProblems, ideaProperties, ideaStickers, paletteIcon, pitchPrompts, problemText, propertyKinds, propertyTitles } from './idea-content';
+import { propertyEvidence } from './idea-evidence';
 import { boardSize, buddyFeedback, emptyIdea, hasIdeaSketch, ideaReady, pitchReady, problemChosen, type Idea, type IdeaFeedback } from './idea-model';
 
 const esc = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -73,21 +74,26 @@ function problemStep(i: Idea, preview = false) {
     <dialog class="idea-example" aria-labelledby="idea-example-title" aria-describedby="idea-example-how"><div data-example-card></div><form method="dialog"><button class="btn primary" autofocus>공방으로 돌아가기</button></form></dialog>
   </div>`;
 }
-function propertyStep(i: Idea) {
-  return `<div class="idea-choices" role="group" aria-label="쓸 자석의 성질">${ideaProperties.map(p => `<button type="button" class="idea-choice" data-property="${p.id}" aria-pressed="${i.properties.includes(p.id)}"><small>${p.from}</small><strong>${p.title}</strong></button>`).join('')}</div><p class="idea-problem-line">해결할 불편 · ${esc(problemText(i))}</p>${scienceNoteMarkup(9)}`;
+const evidenceLine = (s: Save, id: string) => { const text = propertyEvidence(s, id); return text ? `<span class="idea-evidence">내 시험 결과 · ${esc(text)}</span>` : ''; };
+function propertyStep(i: Idea, s: Save) {
+  const card = (p: typeof ideaProperties[number]) => `<button type="button" class="idea-choice" data-property="${p.id}" aria-pressed="${i.properties.includes(p.id)}"><small>${p.from}</small><strong>${p.title}</strong>${evidenceLine(s, p.id)}</button>`;
+  // Two separate groups: what a magnet does to an object, and what two magnets do to each other.
+  return `<div class="idea-property-groups">${propertyKinds.map(kind => `<section class="idea-property-group" data-kind="${kind.id}"><h2 id="idea-kind-${kind.id}">${kind.title}</h2><div class="idea-choices" role="group" aria-labelledby="idea-kind-${kind.id}">${ideaProperties.filter(p => p.kind === kind.id).map(card).join('')}</div></section>`).join('')}</div><p class="idea-problem-line">해결할 불편 · ${esc(problemText(i))}</p>${scienceNoteMarkup(9)}`;
 }
 function editor(i: Idea) {
   return `<div class="idea-editor"><div class="idea-palette" role="group" aria-label="부품 스티커">${ideaStickers.map((s, index) => `<button type="button" class="idea-stick" data-sticker="${index}" aria-pressed="false">${paletteIcon(s)}<span>${s.label}</span></button>`).join('')}</div>
     <div class="idea-board"><svg id="idea-canvas" viewBox="0 0 ${boardSize.w} ${boardSize.h}" tabindex="0" role="application" aria-label="설계 판. 방향키로 위치를 옮기고 Enter로 스티커를 붙이거나 붙인 스티커를 선택할 수 있어.">${boardLayers(i)}</svg></div>
     <div class="idea-tools" role="group" aria-label="그리기 도구"><button type="button" data-tool="pen" aria-pressed="true">펜</button><button type="button" data-tool="arrow" aria-pressed="false">힘 화살표</button><button type="button" data-tool="move" aria-pressed="false">옮기기</button><button type="button" data-edit="flip" disabled>극 뒤집기</button><button type="button" data-edit="remove" disabled>빼기</button><button type="button" data-edit="undo">되돌리기</button></div></div>`;
 }
-function sketchStep(i: Idea) {
+function sketchStep(i: Idea, s: Save) {
+  // The design is built on what the learner already tested: the results for the chosen properties stay beside the board.
+  const used = ideaProperties.filter(p => i.properties.includes(p.id)).map(p => ({ p, text: propertyEvidence(s, p.id) })).filter(x => x.text);
   return `<div class="idea-sketch"><div class="idea-sketch-notes">
     <div><label for="idea-name">발명품 이름</label><input id="idea-name" maxlength="16" placeholder="예: 착착 지우개 집" value="${esc(i.name)}"></div>
     <div><label for="idea-pitch">내 발명 설명</label><textarea id="idea-pitch" maxlength="120" rows="2" placeholder="어디에 자석을 놓고, 어떻게 움직이는지 적어 봐.">${esc(i.pitch)}</textarea></div>
     <button type="button" class="btn" data-act="export">그림으로 다운로드</button>
   </div>
-  <p class="idea-sketch-hint">부품을 고르고 그림판을 눌러 붙여 봐. 힘 화살표로 움직일 방향도 표시해 줘.</p>
+  <div class="idea-sketch-guide"><p class="idea-sketch-hint">부품을 고르고 그림판을 눌러 붙여 봐. 힘 화살표로 움직일 방향도 표시해 줘.</p>${used.length ? `<ul class="idea-used" tabindex="0" aria-label="설계에 쓸 내 시험 결과"><li class="idea-used-title" aria-hidden="true">내 시험</li>${used.map(x => `<li><span class="sr-only">${x.p.title}: </span>${esc(x.text)}</li>`).join('')}</ul>` : ''}</div>
   ${editor(i)}</div>`;
 }
 function pitchStep(i: Idea) {
@@ -101,7 +107,7 @@ function feedbackStep(i: Idea) {
   return `<div class="idea-feedback"><form data-feedback-form><fieldset><legend>어떤 느낌이야?</legend>${feedbackStickers.map((k, n) => `<label><input type="radio" name="idea-sticker" value="${k.id}" ${n ? '' : 'checked'}><span>${k.label}</span></label>`).join('')}</fieldset><label for="idea-question">궁금한 점이나 고칠 생각</label><input id="idea-question" maxlength="40" placeholder="예: 자석이 떨어지면 어떡해?"><button type="submit" class="btn primary">의견 남기기</button></form>
     <div><ul class="idea-feedback-list">${i.feedback.map(f => `<li>${feedbackLine(f)}</li>`).join('') || '<li class="idea-empty">이 기기에 남긴 의견이 여기에 보여.</li>'}</ul><button type="button" class="btn" data-act="buddy">밀이·당이 의견 보기</button></div></div>`;
 }
-const bodies: Record<number, ((i: Idea) => string)[]> = { 9: [problemStep, propertyStep, sketchStep], 10: [pitchStep, showStep, feedbackStep] };
+const bodies: Record<number, ((i: Idea, s: Save) => string)[]> = { 9: [i => problemStep(i), propertyStep, sketchStep], 10: [pitchStep, showStep, feedbackStep] };
 
 function bindEditor(c: Context, i: Idea, changed: () => void) {
   const svg = c.root.querySelector<SVGSVGElement>('#idea-canvas');
@@ -211,7 +217,8 @@ function bindEditor(c: Context, i: Idea, changed: () => void) {
     paint();
   }));
   buttons<HTMLButtonElement>('[data-tool]').forEach(b => b.addEventListener('click', () => { tool = b.dataset.tool as typeof tool; placing = ''; if (tool !== 'move') selected = -1; paint(); }));
-  edit('flip').addEventListener('click', () => { const sticker = target(); if (sticker) { const pole = sticker.pole; sticker.pole = pole === 'S' ? 'N' : 'S'; history.push(() => { sticker.pole = pole; }); commit(); } });
+  let flipped = -Infinity; // A bounce of the same tap (under 300 ms) must not flip the pole straight back.
+  edit('flip').addEventListener('click', () => { const sticker = target(), now = performance.now(); if (sticker && now - flipped >= 300) { flipped = now; const pole = sticker.pole; sticker.pole = pole === 'S' ? 'N' : 'S'; history.push(() => { sticker.pole = pole; }); commit(); } });
   edit('remove').addEventListener('click', () => { const index = i.stickers.findIndex(s => s.uid === selected); if (index < 0) return; const [sticker] = i.stickers.splice(index, 1); history.push(() => { i.stickers.splice(index, 0, sticker); }); selected = -1; commit(); });
   edit('undo').addEventListener('click', () => { history.pop()?.(); selected = -1; commit(); });
   paint();
@@ -307,7 +314,7 @@ export function ideaView(screen: number, a: Activity, s: Save, preview = false):
   remember();
   const html = `<div id="experiment-root" class="idea-lab screen-${screen}" data-idea-step="${step}">
     <header class="idea-head"><span class="stage-label">구역 5 · ${stageNames[4]} · ${screen === 9 ? '아이디어 공방' : '발표회'}</span><h1 tabindex="-1">${info.title}</h1><ol class="idea-steps">${steps[screen].map((item, n) => `<li aria-current="${n === step ? 'step' : 'false'}" data-done="${n < step}">${n < step ? icon('check', 16) : n + 1}<span>${item.name}</span></li>`).join('')}</ol></header>
-    <div class="idea-body">${meeting ? problemStep(i, preview) : bodies[screen][step](i)}</div>
+    <div class="idea-body">${meeting ? problemStep(i, preview) : bodies[screen][step](i, s)}</div>
     ${meeting ? '' : `<footer class="idea-foot"><div class="idea-buddy">${mascot(step % 2 ? 'dangi' : 'mili', 72, 1)}<p>${emphasizeScience(info.buddy)}</p></div><p class="idea-gate" role="status">${gate}</p><div class="idea-nav"><button type="button" class="btn" data-act="back" ${step ? '' : 'disabled'}>이전</button><button type="button" class="quest-cta idea-next" ${last ? 'data-action="complete"' : 'data-act="next"'} ${gate ? 'disabled' : ''}>${label} ${icon('arrow', 22)}</button></div></footer>`}
     <dialog class="idea-present" aria-label="내 발명 발표">${ideaCard(i)}<div><button type="button" class="btn" data-act="present-close" autofocus>닫기</button></div></dialog></div>`;
   return { html, bind(c) {
@@ -321,7 +328,8 @@ export function ideaView(screen: number, a: Activity, s: Save, preview = false):
     };
     const act = (name: string, fn: () => void) => root.querySelectorAll<HTMLElement>(`[data-act="${name}"]`).forEach(b => b.addEventListener('click', fn, { signal }));
     const typed = (selector: string, fn: (value: string) => void) => root.querySelector<HTMLInputElement>(selector)?.addEventListener('input', e => { fn((e.target as HTMLInputElement).value); c.touch(); refreshGate(); }, { signal });
-    const move = (n: number) => { setStep(screen, i, n); update(c); document.querySelector<HTMLElement>('.idea-head h1')?.focus({ preventScroll: true }); };
+    // The next step's button lands under the same finger, so the row rests for a moment: one bounced tap must not skip a step.
+    const move = (n: number) => { setStep(screen, i, n); update(c); const nav = document.querySelector<HTMLElement>('.idea-nav'); if (nav) { nav.inert = true; window.setTimeout(() => { nav.inert = false; }, 400); } document.querySelector<HTMLElement>('.idea-head h1')?.focus({ preventScroll: true }); };
 
     const advance = () => { if (preview || !ideaGate(screen, step, i)) { playEffect('click'); move(step + 1); } };
     if (!meeting) act('next', advance);

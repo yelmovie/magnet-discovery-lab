@@ -14,6 +14,7 @@ it('migrates demonstration preferences while preserving teacher choices', () => 
   expect(migrateSave(old)?.settings).toMatchObject({ autoplay: false, autoplaySpeed: 2 });
 });
 import { installRestoration, restorationView } from '../src/restoration';
+import { questTitle } from '../src/quest-ui';
 
 const proof=(a:ReturnType<typeof emptyActivity>,key:string,revision=0)=>addTrial(a,{key,activity:10,conditions:{label:key},initialObjects:[{id:'magnet',x:30,y:50}],objects:[{id:'magnet',x:50,y:50}],input:[{x:30,y:50},{x:50,y:50}],outcome:'success',designRevision:revision,template:'box'});
 describe('실험 증거와 기존 기록 호환',()=>{
@@ -175,5 +176,18 @@ describe('광장 연결 완료 판정',()=>{
     a.values.notebook=true;
     expect(restorationView(s).html).toContain('final-review');
     const restored=migrateSave(s)!;expect(restored.final.puzzle!.trials).toHaveLength(4);
+  });
+});
+
+describe('시작 화면의 두 버튼', () => {
+  const labels = (html: string) => [...html.matchAll(/<button[^>]*data-action="(\w+)"[^>]*>([^<]+)/g)].map(m => `${m[1]}:${m[2]}`);
+  it('기록이 없으면 시작하기 하나만 보인다', () => {
+    expect(labels(questTitle({ started: false }))).toEqual(['start:시작하기']);
+  });
+  it('기록이 있으면 첫 버튼은 이어 하기, 다음 버튼은 새로 시작이다', () => {
+    expect(labels(questTitle({ started: true }))).toEqual(['start:이어 하기', 'new:새로 시작']);
+  });
+  it('교사용 해금 중에는 지도 열기만 보인다', () => {
+    expect(labels(questTitle({ started: true }, true))).toEqual(['city:교사용 지도 열기']);
   });
 });

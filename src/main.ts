@@ -37,7 +37,7 @@ import { bindPlacement } from './manipulation';
 import { trialPicture, readableRecord } from './trial-records';
 import { rewardBelt } from './rewards';
 import { learningNotesMarkup } from './learning-notes';
-import { accessible, completeActivity, coreReady, designResult, emptyActivity, evidenceNames, freshSave, progress, ready, record, stageNames, type Activity, type Evidence, type Save } from './domain';
+import { accessible, completeActivity, coreReady, designResult, emptyActivity, evidenceNames, forceKind, freshSave, progress, ready, record, stageNames, type Activity, type Evidence, type Save } from './domain';
 import { resetSave, load, persist, persistenceError, migrationNotice } from './storage';
 import { ideaView } from './idea-lab';
 import { usesIdeaLab } from './idea-model';
@@ -262,7 +262,7 @@ function activityPage() {
   const quick=screen===2&&a.values.mailboxQuickRepair===true;
   currentView=quick?missionView(screen,a,model):inquiryView(screen,a,model,adminOn());
   const next=nextStep(a);
-  return `<section class="quest-activity${quick?' quick-mailbox':''}${adminOn() ? ' is-preview' : ''}"><header class="mission-head"><span class="stage-label">구역 ${Math.ceil(screen/2)} · ${stageNames[Math.floor((screen-1)/2)]}${quick?'':` · 탐구 ${screen%2?1:2}/2`}</span><h1 class="mission-question">${missionQuestion(screen,a)}</h1><div class="mission-head-row">${quick?'':inquirySteps(screen,a)}</div></header><div id="experiment-root" class="screen-${screen}">${currentView.html}</div>${coachMarkup(screen)}<p class="mission-next-action" aria-live="polite" aria-atomic="true"></p><button class="quest-cta mission-cta" data-action="complete" ${next.enabled?'':'disabled'}>${next.label} ${icon('arrow',24)}</button></section>`;
+  return `<section class="quest-activity${quick?' quick-mailbox':''}${adminOn() ? ' is-preview' : ''}"><header class="mission-head"><span class="stage-label">구역 ${Math.ceil(screen/2)} · ${stageNames[Math.floor((screen-1)/2)]}${forceKind(screen)?` · <b class="force-kind">${forceKind(screen)}</b>`:''}${quick?'':` · 탐구 ${screen%2?1:2}/2`}</span><h1 class="mission-question">${missionQuestion(screen,a)}</h1><div class="mission-head-row">${quick?'':inquirySteps(screen,a)}</div></header><div id="experiment-root" class="screen-${screen}">${currentView.html}</div>${coachMarkup(screen)}<p class="mission-next-action" aria-live="polite" aria-atomic="true"></p><button class="quest-cta mission-cta" data-action="complete" ${next.enabled?'':'disabled'}>${next.label} ${icon('arrow',24)}</button></section>`;
 }
 function openRecords() {
   const a = s.activities[screen];

@@ -461,3 +461,18 @@ body.quest-mode :is(.resident-stage-name span,.resident-stage-reward strong,.res
 body.quest-mode #app .certificate-panel :is(p,small,.ability-option),
 body.quest-mode #app .certificate :is(.certificate-overline,.certificate-ability) { font-size:18px; }
 body.quest-mode .trial-picture small { font-size:18px; }
+
+/* Big flip buttons (2026-12-22): turning a magnet over is the move every pole comparison depends on, so each bench
+   offers it as one large button with the same turn-over mark. Two ids outrank the per-screen button sizes above. */
+body.quest-mode #app #experiment-root :is([data-mission="flip"],[data-mission^="flip-ring"]),
+body.quest-mode #app .plaza-puzzle [data-mission="plaza-flip"] {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-width: 132px; min-height: 64px; padding: 8px 18px;
+  font-size: clamp(19px, 1.7vw, 25px); font-weight: 700; white-space: nowrap;
+}
+body.quest-mode #app #experiment-root :is([data-mission="flip"],[data-mission^="flip-ring"])::before,
+body.quest-mode #app .plaza-puzzle [data-mission="plaza-flip"]::before {
+  content: ''; flex: none; width: 1.25em; height: 1.25em; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h15l-4-4M20 16H5l4 4'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h15l-4-4M20 16H5l4 4'/%3E%3C/svg%3E") center / contain no-repeat;
+}

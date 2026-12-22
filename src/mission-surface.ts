@@ -69,7 +69,8 @@ export class Surface {
     this.tell([text,level?clues[Math.min(level,2)-1]:''].filter(Boolean).join(' '));
     playEffect('error',this.s.settings);this.c.touch();this.c.meta();
   }
-  button(id: string, fn: () => void) { this.c.root.querySelector(`[data-mission="${id}"]`)?.addEventListener('click', fn); }
+  // A second tap on a flip button within 300 ms is a bounce of the same tap; two flips would quietly put the pole back.
+  button(id: string, fn: () => void) { let last=-Infinity; this.c.root.querySelector(`[data-mission="${id}"]`)?.addEventListener('click', id.includes('flip') ? () => { const now=performance.now(); if(now-last<300)return; last=now; fn(); } : fn); }
   drag(id: string, fallback: Point, end: (p: Point) => void, move?: (p: Point) => void, constrain?: (p: Point) => Point) {
     const start = constrain ? constrain(this.p(id, fallback)) : this.p(id, fallback); this.set(id,start); this.cleanups.push(bindDrag(this.c, id, start, p => { this.set(id, p); playEffect('drop',this.s.settings); end(p); this.c.touch(); this.c.meta(); }, p => {
       this.set(id, p); if (this.path.length < 240 && (!this.path.length || distance(p, this.path[this.path.length - 1]) > 1)) this.path.push({ ...p }); move?.(p); this.draw();

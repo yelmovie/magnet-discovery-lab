@@ -42,12 +42,10 @@ export function questCompanion({ message, mood = 0, type = 'dangi', open = false
 /** The opening keeps only the invitation, the two ways in and the city's helpers. */
 export function questTitle(save: { started: boolean }, teacher=false): string {
   const arrow = icon('arrow', 27);
-  const startButton = save.started
-    ? '<button type="button" class="quest-cta quest-cta-secondary" data-action="new">시작하기</button>'
-    : `<button type="button" class="quest-cta quest-start" data-action="start">시작하기${arrow}</button>`;
-  const continueButton = save.started
-    ? `<button type="button" class="quest-cta quest-start" data-action="start">이어 하기${arrow}</button>`
-    : ''; // Nothing to continue yet: no greyed-out second button next to 시작하기.
+  // With a record the first button continues it; starting over is the second, quieter one (it asks before erasing).
+  const buttons = save.started
+    ? `<button type="button" class="quest-cta quest-start" data-action="start">이어 하기${arrow}</button><button type="button" class="quest-cta quest-cta-secondary" data-action="new">새로 시작</button>`
+    : `<button type="button" class="quest-cta quest-start" data-action="start">시작하기${arrow}</button>`; // Nothing to continue yet: one button only.
   return `<section class="quest-title" aria-label="밀고 당기는 도시">
     <div class="quest-title-glow" aria-hidden="true"></div>
     <div class="quest-title-content">
@@ -55,7 +53,7 @@ export function questTitle(save: { started: boolean }, teacher=false): string {
       <h1 class="quest-title-subtitle">멈춘 도시를 <br>다시 움직여 줘!</h1>
       <div class="quest-title-stage">
         <div class="quest-title-friend quest-title-friend-left">${questCompanion({ type: 'mili', message: '자석에 붙는 물건, 직접 찾아보자!' })}</div>
-        <div class="quest-title-actions">${teacher?`<button type="button" class="quest-cta quest-start" data-action="city">교사용 지도 열기${arrow}</button>`:startButton+continueButton}</div>
+        <div class="quest-title-actions">${teacher?`<button type="button" class="quest-cta quest-start" data-action="city">교사용 지도 열기${arrow}</button>`:buttons}</div>
         <div class="quest-title-friend quest-title-friend-right">${questCompanion({ type: 'dangi', message: '단서를 모아 우리만의 발명품을 만들자!' })}</div>
       </div>
     </div>

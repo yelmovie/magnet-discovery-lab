@@ -30,6 +30,8 @@ export interface Save {
   final: { report: boolean; latch: Pole; ring: Pole; plate: number; complete: boolean; date: string; puzzle?: Activity; review?: FinalReview; route?: { mode: 'basic' | 'challenge'; repair: 'delivery' | 'rings' | 'invention'; installed: boolean; operated: boolean; segments: string[]; revision: number; template: string; attempt?: Activity; optionalBackup?: string; replayEvidenceIds?: number[] } };
 }
 export const stageNames = ['생활 자석 조사국', '힘 실험 연구소', '극성 복원 센터', '원격 제어 구역', '시민 발명 공방'];
+/** Districts 1–2 study a magnet and an object, districts 3–4 two magnets (4과09-01 / 4과09-02): no activity mixes the two. */
+export const forceKind = (activity: number): string => activity <= 4 ? '자석과 물체' : activity <= 8 ? '자석과 자석' : '';
 export const missionNames = ['장치 속 힘의 단서', '붙는 물체의 규칙', '뒤섞인 극을 복원하라', '손대지 않는 제어 작전', '도시를 위한 자석 발명'];
 export const titles = ['우편함 직접 조립하기', '자꾸 열리는 물건 수리', '철 부품 분류 작전', '손대지 않고 클립 움직이기', '사라진 극 표시 복원', '고리자석 수리 의뢰', '수조 청소 구조 작전', '자석 택배를 부탁해', '시민을 위한 발명 설계', '내 발명품 사용 시험'];
 export const evidenceNames = ['생활 자석 조사 기록', '힘 반응 실험 기록', '극성 판별 기록', '원격 제어 운용 기록', '발명 아이디어 기록'];

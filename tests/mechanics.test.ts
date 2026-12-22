@@ -557,6 +557,28 @@ describe('반복을 줄인 새 탐구 흐름', () => {
     expect(trial?.objects.find(o=>o.id==='unknown-magnet')).toMatchObject({x:48+(192+211-2)/25.6,y:53});
     expect(m.c.root.querySelector('.mission-feedback')!.textContent).toContain('스티커');
   });
+  it('두 극을 같은 자리에서 댄 결과를 나란히 적어 같은 거리에서 비교하게 한다',()=>{
+    let m=short(5);const drawn=()=>m.drawCalls.get('fillText')!.mock.calls.map(call=>String(call[0]));
+    expect(drawn()).not.toContain('같은 거리에서 비교');
+    m.place('probe',{x:48,y:53});tick(1);
+    expect(drawn()).toContain('같은 거리에서 비교');
+    expect(drawn()).toContain('S극을 대면 · 밀려났어');expect(drawn()).toContain('N극을 대면 · 아직 안 해 봤어');
+    m.click('flip');tick(1);
+    expect(m.c.root.querySelector('.mission-feedback')!.textContent).toContain('같은 거리에서');
+    m.place('probe',{x:48,y:53});tick(1);
+    expect(drawn()).toContain('N극을 대면 · 당겨졌어');
+    const target=m.a.points['unknown-magnet'];
+    m.place('stickerS',{x:target.x-5.5,y:target.y});m.place('stickerN',{x:target.x+5.5,y:target.y});
+    m=reopen(5,m);
+    expect(drawn()).toContain('같은 극(S·S) · 밀려났어');expect(drawn()).toContain('다른 극(N·S) · 당겨졌어');
+  });
+  it('뒤집기 버튼에 손가락이 연달아 두 번 닿아도 한 번만 뒤집힌다',()=>{
+    const poles=short(5);poles.s.settings.motion=false;
+    poles.click('flip');poles.click('flip');expect(poles.a.values.probePole).toBe('S');
+    tick(.4);poles.click('flip');expect(poles.a.values.probePole).toBe('N');
+    const cart=short(8);cart.click('flip');cart.click('flip');expect(cart.a.values.controllerPole).toBe('S');
+    tick(.4);cart.click('flip');expect(cart.a.values.controllerPole).toBe('N');
+  });
   it('원위치로 돌아오는 중 다시 열거나 예전 뒤집기 상태를 불러와도 첫 관찰을 보존한다',()=>{
     let m=short(5);m.place('probe',{x:48,y:53});tick(1);
     const first=structuredClone(m.a.trials);

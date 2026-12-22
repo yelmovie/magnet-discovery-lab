@@ -102,7 +102,7 @@ export function poles(v: Surface){
       probeStart={...dock};
       playEffect(repel?'compare':'snap',v.s.settings);
       const labelled=v.has(`label${r}N`)&&v.has(`label${r}S`);
-      v.tell(`${facing}극을 가까이 대니 ${reaction}. ${labelled?'붙인 스티커와 움직임이 맞는지 확인해 봐.':v.has(`test${r}N`)&&v.has(`test${r}S`)?'두 반응을 비교했어! 이제 종이 위 양끝에 스티커를 붙여 줘.':'지금 본 반응으로 스티커를 붙여 봐. 반대 극으로도 확인할 거야.'}`);v.draw();
+      v.tell(`${facing}극을 가까이 대니 ${reaction}. ${labelled?'붙인 스티커와 움직임이 맞는지 확인해 봐.':v.has(`test${r}N`)&&v.has(`test${r}S`)?'같은 거리에서 두 반응을 비교했어! 이제 종이 위 양끝에 스티커를 붙여 줘.':'지금 본 반응으로 스티커를 붙여 봐. 반대 극으로도 확인할 거야.'}`);v.draw();
       if(doorPhase()&&!v.has('doorReady'))startDoor(true);
     });
   };
@@ -115,9 +115,22 @@ export function poles(v: Surface){
       v.target(dock,`${facing}극 대는 자리`,probeWidth+8,68);
       if(!reaction&&ref.x<=probeHome.x+1)v.arrow(pt(38,53),pt(46,53));
     }
-    if(!reaction&&tested(probe)){
-      const last=v.a.trials?.find(t=>t.key===`pole${r}${probe}`);
-      if(last)v.label(`앞 실험 · ${probe}극을 대니 ${last.outcome==='repel'?'밀려났어':'당겨졌어'}`,pt(36,38),true,'#47665d');
+    // Both poles are offered at the same slot to a magnet that starts from the same place, so the two results sit
+    // side by side as one fair comparison. Once the labels are back, each row also says which pair of poles it was.
+    const rows=(['N','S'] as Pole[]).map(face=>({face,trial:v.a.trials?.find(t=>t.key===`pole${r}${face}`)}));
+    if(rows.some(row=>row.trial)){
+      const known=v.has(`solved${r}`);
+      // Labels are drawn at a fixed size on screen, so the line pitch follows the canvas scale (an upright tablet shows it at half size).
+      const pitch=Math.max(20,18/Math.max(.5,v.c.root.querySelector('canvas')!.getBoundingClientRect().width/W))*1.3/H*100;
+      v.label('같은 거리에서 비교',pt(27,33.5),true,'#47665d');
+      rows.forEach(({face,trial},i)=>v.label(`${known?`${face===hidden?'같은 극':'다른 극'}(${face}·${hidden})`:`${face}극을 대면`} · ${trial?(trial.outcome==='repel'?'밀려났어':'당겨졌어'):'아직 안 해 봤어'}`,pt(27,33.5+(i+1)*pitch),true,trial?'#203e40':'#6b7d76'));
+    }
+    if(!reaction&&!v.animating&&!atDock(ref)&&Math.abs(q.x-rest.x)<.1){
+      // The gap every trial starts with: from the end of the slot to the covered magnet.
+      const from=(dock.x+100*(probeWidth+8)/(2*W)+.4)*W/100,to=(rest.x-100*coveredWidth/(2*W)-.4)*W/100,y=dock.y*H/100;
+      g.save();g.strokeStyle='#2d7f71';g.lineWidth=3;g.beginPath();g.moveTo(from,y);g.lineTo(to,y);
+      for(const x of [from,to]){g.moveTo(x,y-10);g.lineTo(x,y+10);}
+      g.stroke();g.restore();
     }
     if(!polarityPart(v,'covered',q,coveredWidth,48)){
       g.fillStyle='#cda873';g.strokeStyle='#85663d';g.lineWidth=3;g.beginPath();g.roundRect(q.x*W/100-coveredWidth/2,q.y*H/100-25,coveredWidth,50,6);g.fill();g.stroke();
@@ -179,7 +192,7 @@ export function poles(v: Surface){
     v.tell('다시 비교하려고 두 자석을 처음 자리에 놓을게.');v.draw();v.c.touch();v.c.meta();
     v.settle({probe:probeHome,'unknown-magnet':rest},()=>{
       delete v.a.values.poleReturning;
-      v.tell(`처음 자리야. 기준 자석의 ${opposite(probe)}극을 오른쪽 점선에 대 봐.`);
+      v.tell(`처음 자리야. 앞 실험과 같은 거리에서 기준 자석의 ${opposite(probe)}극을 오른쪽 점선에 대 봐.`);
       v.draw();v.c.touch();v.c.meta();
     },undefined,520);
   });

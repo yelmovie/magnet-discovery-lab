@@ -10,13 +10,16 @@ export const ideaProblems = [
   { id: 'door', who: '1층 가게 주인', text: '바람이 불면 문이 쾅 닫혀서 깜짝 놀라요.', detail: '물건을 옮길 때만이라도 문을 열어 두고 싶어요.', example: { title: '자석 문 고정대', how: '벽에 붙인 고정대의 자석이 문 아래 철판을 당겨서 문을 열린 채로 잡아 줘.' } },
   { id: 'cup', who: '급식실 조리사', text: '쟁반이 흔들리면 컵이 미끄러져 떨어져요.', detail: '쟁반을 들고 걸어갈 때도 컵이 제자리에 있으면 좋겠어요.', example: { title: '컵을 잡아 주는 자석 쟁반', how: '컵을 놓는 홈에 자석을 넣고, 바닥에 자석이 붙는 철판이 달린 컵을 올려 두면 덜 미끄러져.' } },
 ];
+/** A property belongs to one pair only: a magnet and an object, or two magnets. The picker never mixes the two. */
 export const ideaProperties = [
-  { id: 'iron', title: '철을 끌어당겨', from: '재료 연구소에서 찾은 발견' },
-  { id: 'opposite', title: '다른 극끼리 당겨', from: '극의 탑에서 찾은 발견' },
-  { id: 'same', title: '같은 극끼리 밀어내', from: '극의 탑에서 찾은 발견' },
-  { id: 'through', title: '얇은 종이·유리 너머로 당겨', from: '수조관에서 찾은 발견' },
-  { id: 'distance', title: '가까울수록 힘이 세져', from: '재료 연구소에서 찾은 발견' },
-];
+  { id: 'iron', kind: 'object', title: '철을 끌어당겨', from: '재료 연구소에서 찾은 발견' },
+  { id: 'distance', kind: 'object', title: '가까울수록 힘이 세져', from: '재료 연구소에서 찾은 발견' },
+  { id: 'same', kind: 'magnet', title: '같은 극끼리 밀어내', from: '극의 탑에서 찾은 발견' },
+  { id: 'opposite', kind: 'magnet', title: '다른 극끼리 당겨', from: '극의 탑에서 찾은 발견' },
+  // The aquarium pad carries a magnet, so what the learner saw through the glass was two magnets.
+  { id: 'through', kind: 'magnet', title: '얇은 종이·유리 너머로 당겨', from: '수조관에서 찾은 발견' },
+] as const;
+export const propertyKinds = [{ id: 'object', title: '자석과 물체 사이' }, { id: 'magnet', title: '자석과 자석 사이' }] as const;
 export const ideaStickers = [
   { id: 'magnet', label: 'N극', pole: 'N' }, { id: 'magnet', label: 'S극', pole: 'S' },
   { id: 'iron', label: '철' }, { id: 'plate', label: '얇은 판' },
@@ -56,7 +59,7 @@ export function boardLayers(i: Idea, selected = -1): string {
 }
 export const boardSvg = (i: Idea, label = '내 설계 스케치') => `<svg class="idea-board-view" viewBox="0 0 ${boardSize.w} ${boardSize.h}" role="img" aria-label="${esc(label)}">${boardLayers(i)}</svg>`;
 export const problemText = (i: Idea) => i.problem === 'custom' ? i.custom.trim() : ideaProblems.find(p => p.id === i.problem)?.text ?? '';
-export const propertyTitles = (i: Idea) => ideaProperties.filter(p => i.properties.includes(p.id)).map(p => p.title);
+export const propertyTitles = (i: Idea): string[] => ideaProperties.filter(p => i.properties.includes(p.id)).map(p => p.title);
 
 /** The invention card shown at the showcase, on the plaza notebook and in the saved image. */
 export function ideaCard(i: Idea): string {
