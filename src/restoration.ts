@@ -2,9 +2,9 @@ import { emptyActivity, finalRepairPassed, type Save } from './domain';
 import { initializeFinal, plazaPuzzleView } from './final-mission';
 import { currentInventionTrial } from './trial-records';
 import { icon, mascot } from './art';
-import { experimentScenes } from './experiment-scenes';
+import { experimentFigure, experimentScenes } from './experiment-scenes';
 import { ideaCard } from './idea-content';
-import { finalQuestions, initializeReview, reviewPassed, reviewQuestion, type FinalReview } from './final-review';
+import { finalClaims, finalQuestions, initializeReview, reviewPassed, reviewQuestion, type FinalReview } from './final-review';
 import { playEffect } from './game-audio';
 import './final-notebook.css';
 import { emphasizeScience } from './science-guidance';
@@ -22,12 +22,60 @@ export function installRestoration(s:Save):void {
   }
 }
 
+// The record kept when each zone was finished, not the bench the learner may be replaying now.
+function keptRecords(s:Save):Save {
+  const activities={...s.activities};
+  for(const e of s.evidence)e.activities.forEach((activity,index)=>{if(index<2)activities[e.stage*2+1+index]=activity;});
+  return {...s,activities};
+}
 function recordPhotos(s:Save,stage:number) {
   if(stage===4&&s.idea&&s.activities[10]?.values.ideaVersion===1)return ideaCard(s.idea);
-  const first=stage*2+1, evidence=s.evidence.find(e=>e.stage===stage);
-  const activities={...s.activities};
-  evidence?.activities.forEach((activity,index)=>{if(index<2)activities[first+index]=activity;});
-  return experimentScenes(first,{...s,activities});
+  return experimentScenes(stage*2+1,keptRecords(s));
+}
+
+/** The goblin says something wrong; the learner answers with one of their own experiment photos. A wrong photo only says where to look. */
+function claimsView(s:Save,review:FinalReview,preview:boolean):View {
+  const claims=review.claims!,firstPending=claims.findIndex(c=>c!==1),total=finalClaims.length;
+  if(!preview&&review.page>(firstPending<0?total:firstPending))review.page=firstPending;
+  const summary=review.page>=total,index=Math.min(review.page,total-1),claim=finalClaims[index],solved=claims[index]===1,done=reviewPassed(review);
+  const count=claims.filter(c=>c===1).length,records=keptRecords(s);
+  const tabs=finalClaims.map((item,i)=>`<button type="button" class="final-bookmark" data-review-page="${i}" aria-current="${!summary&&review.page===i?'step':'false'}" ${!preview&&firstPending>=0&&i>firstPending?'disabled':''}><span aria-hidden="true">${claims[i]===1?'✓':i+1}</span>${item.tab}</button>`).join('');
+  const sheet=summary?`
+    <div class="final-review-summary"><span class="final-note-tag">${done?'도깨비의 말 모두 바로잡음':'교사용 미리보기'}</span><h1 tabindex="-1" data-review-heading>내 실험 기록으로 찾은 자석의 비밀</h1>
+    <ul>${finalClaims.map((item,i)=>`<li><img src="/assets/quest/resident-${Math.floor((item.activity-1)/2)+1}.webp" alt=""><div><b>${item.tab}</b><p>${emphasizeScience(item.discovery)}</p></div><span aria-label="${claims[i]===1?'내 기록으로 바로잡음':'아직 고르지 않음'}">${claims[i]===1?'✓':'·'}</span></li>`).join('')}</ul>
+    <footer><button type="button" class="btn" data-review-page="0">수첩 다시 보기</button><button type="button" class="btn primary" data-restoration="finish" ${!done&&!preview?'disabled':''}>${preview?'축제 미리보기':'도시 축제 열기'} ${icon('spark',22)}</button></footer></div>`:`
+    <div class="final-review-pages final-claim-pages"><aside class="final-experiment-note final-claim-goblin" aria-label="도깨비의 주장"><span class="final-note-tag">도깨비의 주장 ${index+1} / ${total}</span><div class="final-goblin" aria-hidden="true"></div>
+    <div class="final-pencil-rule" data-written="${solved}">${solved?emphasizeScience(claim.discovery):''}</div></aside>
+    <section class="final-question" aria-labelledby="final-question-title"><span class="final-question-label">도깨비가 이렇게 말했어</span><h1 id="final-question-title" class="final-claim-say" tabindex="-1" data-review-heading>${claim.say}</h1>
+    <p class="final-answer-instruction">틀린 말이라는 걸 보여 줄 내 실험 사진을 골라 줘</p><div class="final-answer-options final-claim-cards" role="group" aria-label="반박할 내 실험 기록">${claim.cards.map(n=>`<button type="button" data-claim-card="${n}" class="final-answer final-claim-card${solved&&n===claim.activity?' is-correct':''}" ${solved?'disabled':''}>${experimentFigure(n,records)}</button>`).join('')}</div>
+    <div class="final-answer-feedback" role="status" aria-live="polite" data-result="${solved?'correct':'waiting'}">${solved?`<strong>맞아! 내 기록이 증거야.</strong><span>${emphasizeScience(claim.why)}</span>`:'<span>내가 직접 해 본 실험 중에서 찾아봐.</span>'}</div>
+    <footer><button type="button" class="btn" data-review-page="${Math.max(0,index-1)}" ${index===0?'disabled':''}>이전 주장</button><button type="button" class="btn primary" data-review-next ${!solved&&!preview?'disabled':''}>${index===total-1?'수첩 완성하기':'다음 주장'} ${icon('arrow',20)}</button></footer></section></div>`;
+  return {
+    html:`<section class="final-review"><div class="final-notebook"><div class="final-clipboard-clip" aria-hidden="true"></div><header class="final-notebook-heading"><div><span>중앙 광장 · 도깨비의 말 바로잡기</span><strong>나의 자석 탐험 수첩</strong></div><b>${count} / ${total}</b></header><nav class="final-bookmarks" aria-label="도깨비의 주장">${tabs}</nav>${sheet}<div class="final-note-host" aria-hidden="true">${mascot('mili',142,2)}</div></div></section>`,
+    bind(c){
+      const events=new AbortController(),signal=events.signal;
+      const refresh=(focus?:string)=>{c.touch();c.refresh();if(focus&&typeof document!=='undefined')document.querySelector<HTMLElement>(`#final-root ${focus}`)?.focus({preventScroll:true});};
+      c.root.querySelectorAll<HTMLButtonElement>('[data-claim-card]').forEach(button=>button.addEventListener('click',()=>{
+        if(summary||claims[index]===1||button.disabled)return;
+        if(Number(button.dataset.claimCard)!==claim.activity){
+          // Not saved and no penalty: the photo is set aside and the clue names the record to look for.
+          button.disabled=true;button.classList?.add('is-retry');playEffect('compare',s.settings);
+          const box=c.root.querySelector<HTMLElement>('.final-answer-feedback');
+          if(box){box.dataset.result='retry';box.innerHTML=`<strong>그 사진은 다른 것을 보여 줘.</strong><span>${claim.clue}</span>`;}
+          return;
+        }
+        claims[index]=1;playEffect('success',s.settings);refresh('[data-review-next]');
+      },{signal}));
+      c.root.querySelectorAll<HTMLButtonElement>('[data-review-page]').forEach(button=>button.addEventListener('click',()=>{
+        const page=Number(button.dataset.reviewPage);
+        if(!Number.isInteger(page)||page<0||page>=total||!preview&&firstPending>=0&&page>firstPending)return;
+        review.page=page;refresh('[data-review-heading]');
+      },{signal}));
+      c.root.querySelector('[data-review-next]')?.addEventListener('click',()=>{if(preview||claims[index]===1){review.page=index+1;refresh('[data-review-heading]');}},{signal});
+      c.root.querySelector('[data-restoration="finish"]')?.addEventListener('click',()=>{if(preview||reviewPassed(review))c.root.dispatchEvent(new CustomEvent('activate-final',{bubbles:true}));},{signal});
+      return ()=>events.abort();
+    },
+  };
 }
 
 /** A corrected answer stays visible as part of the learner's thinking, never as a mark against them. */
@@ -45,6 +93,7 @@ export function restorationView(s:Save,preview=false):View {
   // Old certificates remain earned; opening this summary must not add unanswered new work to their save.
   const legacyCompleted=s.final.complete&&!s.final.review;
   const review=legacyCompleted?{version:1 as const,page:5,answers:finalQuestions.map(()=>-1)}:initializeReview(s), done=reviewPassed(review);
+  if(!legacyCompleted&&review.claims)return claimsView(s,review,preview);
   const firstPending=legacyCompleted?-1:finalQuestions.findIndex((q,index)=>review.answers[index]!==q.answer);
   if(!preview&&review.page>(firstPending<0?finalQuestions.length:firstPending))review.page=firstPending;
   const summary=review.page===finalQuestions.length, q=reviewQuestion(s,Math.min(review.page,4));

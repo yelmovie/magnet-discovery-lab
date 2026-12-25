@@ -216,13 +216,15 @@ async function plazaPuzzle(){
     check('four linked plaza mechanisms unlock the notebook');
   }
 }
+const notebookClaims=()=>page.evaluate(async()=>(await import('/src/final-review.ts')).finalClaims.map(c=>({activity:c.activity,cards:[...c.cards]})));
 async function reviewNotebook(start=0){
-  const questions=await page.evaluate(async()=>(await import('/src/final-review.ts')).finalQuestions.map(q=>q.answer));
-  for(const [i,answer] of questions.entries()){
+  for(const [i,claim] of (await notebookClaims()).entries()){
     if(i<start)continue;
-    await page.locator(`[data-review-answer="${(answer+1)%3}"]`).click();
-    assert.equal(await page.locator('[data-review-next]').isEnabled(),false,'wrong notebook answer '+i+' cannot continue');
-    await page.locator(`[data-review-answer="${answer}"]`).click();
+    const wrong=claim.cards.find(n=>n!==claim.activity);
+    await page.locator(`[data-claim-card="${wrong}"]`).click();
+    assert.equal(await page.locator('[data-review-next]').isEnabled(),false,'wrong evidence photo '+i+' cannot continue');
+    assert.equal(await page.locator(`[data-claim-card="${wrong}"]`).isDisabled(),true,'a wrong photo is only set aside');
+    await page.locator(`[data-claim-card="${claim.activity}"]`).click();
     await page.locator('[data-review-next]').click();
   }
 }
@@ -321,15 +323,15 @@ async function student() {
   for(let n=2;n<=8;n++){await page.waitForFunction(n=>window.__lab.screen===n,n);await experiments(n);await page.screenshot({path:out+`/activity-${n}.png`});await finish(n);if(n%2===0){await reload();assert.equal((await save()).evidence.length,n/2,'district '+n/2+' survives reconnecting');}}
   await workshop();
   await plazaPuzzle();
-  await page.locator('[data-review-answer="1"]').click();
+  await page.locator(`[data-claim-card="${(await notebookClaims())[0].activity}"]`).click();
   await page.locator('[data-review-next]').click();
   await reload();
   assert.equal(await page.locator('[data-review-page="1"]').getAttribute('aria-current'),'step','continue restores the current notebook page');
   await page.locator('.final-bookmarks [data-review-page="0"]').click();
   await page.locator('[data-review-next]').click();
   await reviewNotebook(1);
-  assert.match(await page.locator('.final-review-summary').textContent(),/어디에 쓰고 어떤 힘/);
-  assert.equal(await page.locator('.final-changed').count(),4,'first notebook answers stay visible after correcting them');await page.screenshot({path:out+'/final-summary.png'});
+  assert.match(await page.locator('.final-review-summary').textContent(),/철로 된 물체/);
+  assert.equal(await page.locator('.final-review-summary li').count(),3,'three wrong claims answered with the learner\'s own photos');await page.screenshot({path:out+'/final-summary.png'});
   await page.locator('[data-restoration="finish"]').click();
   await page.waitForFunction(()=>window.__lab.save.final.complete);
   await page.locator('[data-story="skip"]').click();await page.locator('[data-story="finish"]').click();await page.screenshot({path:out+'/certificate.png'});await reload();assert.equal((await save()).final.complete,true);

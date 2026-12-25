@@ -188,7 +188,7 @@ async function plaza(viewport){
   await drag('plaza-magnet',70,55);await page.waitForTimeout(800);assert.ok((await saved()).final.puzzle.points['plaza-magnet'].x<=47);
   await drag('plaza-magnet',46,40);await page.waitForTimeout(800);await shot(`plaza-${viewport.width}-glass`);
   assert.equal((await saved()).final.puzzle.trials.filter(t=>t.outcome==='success').length,4);
-  await mission('plaza-next');await page.locator('[data-review-answer]').first().waitFor();
+  await mission('plaza-next');await page.locator('[data-claim-card]').first().waitFor();
   pass(`${viewport.width}x${viewport.height} plaza drag, distance retry, reload and glass barrier unlock the notebook`);await context.close();
 }
 (async () => {

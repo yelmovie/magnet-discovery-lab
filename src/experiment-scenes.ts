@@ -24,11 +24,14 @@ export function rememberExperiment(activity:Activity,canvas:HTMLCanvasElement|nu
 
 export function experimentScenes(n:number,s:Save){
   const first=Math.floor((n-1)/2)*2+1;
-  return [first,first+1].map(index=>{
+  return [first,first+1].map(index=>experimentFigure(index,s)).join('');
+}
+
+/** One saved experiment photo (or the apparatus example) with its caption. */
+export function experimentFigure(index:number,s:Save){
     const photo=savedExperimentPhoto(s.activities[index]);
     const captured=index===8&&photo&&photo.length<minDeliveryPhotoLength?undefined:photo;
     const sample=apparatusThumbnail(index,s.design.template,s.activities[index]);
     const label=index===4&&s.activities[index]?.values.puzzleRevision===2?'철 열쇠와 거리':names[index-1];
     return `<figure><img src="${captured||sample.src}" alt="${captured?label+' 실험을 마친 장면':sample.alt}"><figcaption>${label} · ${captured?'내 실험':'장치 예시'}</figcaption></figure>`;
-  }).join('');
 }

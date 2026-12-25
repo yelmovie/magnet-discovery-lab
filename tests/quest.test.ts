@@ -1,4 +1,3 @@
-import { finalQuestions } from '../src/final-review';
 import { describe, expect, it } from 'vitest';
 import { completeActivity, coreReady, emptyActivity, freshSave, migrateSave, ready } from '../src/domain';
 import { addTrial } from '../src/trial-records';
@@ -41,7 +40,7 @@ describe('실험 증거와 기존 기록 호환',()=>{
   it('종이 비교는 같은 초기 배치에서 종이만 달라야 한다',()=>{const s=freshSave(),a=emptyActivity();a.values={playVersion:4};for(const key of ['far','near','paper','rescue']){proof(a,key);a.trials!.at(-1)!.conditions={gap:key==='far'?35:12,paper:key==='paper'};}expect(ready(4,a,s)).toBe(true);a.trials!.find(t=>t.key==='paper')!.initialObjects[0].x++;expect(ready(4,a,s)).toBe(false);});
   it('철이 아닌 재료는 운반 성공을 요구하지 않는다',()=>{const s=freshSave(),a=emptyActivity();a.values.playVersion=4;for(const id of ['clip','nail','aluminum','wood','plastic','rubber'])a.values[`tested-${id}`]=true;expect(ready(3,a,s)).toBe(false);a.values['delivered-clip']=a.values['delivered-nail']=true;expect(ready(3,a,s)).toBe(true);});
   it('이전 완료 기록의 사본과 증거는 다시 탐구해도 바뀌지 않는다',()=>{const s=freshSave();for(let n=1;n<=2;n++){const a=s.activities[n]=emptyActivity();a.values={playVersion:3,open0:true,open1:true,found0:true,found1:true,with0:true,with1:true,without0:true,without1:true};expect(completeActivity(s,n)).toBe(true);}const original=JSON.stringify(s.evidence);const migrated=migrateSave(s)!;migrated.activities[1]=emptyActivity();expect(JSON.stringify(migrated.evidence)).toBe(original);expect(migrated.completed).toEqual([1,2]);});
-  it('광장의 이전 조작 기록을 보존하면서 새 정리 문제의 답은 학생에게 맡긴다',()=>{const s=freshSave(),r=initializeFinal(s);r.installed=r.operated=true;s.design.revision++;const before=structuredClone(r),view=restorationView(s);expect(r).toEqual(before);expect(s.final.review?.answers).toEqual([-1,-1,-1,-1,-1]);expect(view.html).toContain('data-review-answer="0"');expect(view.html).not.toContain('data-drag="blueprint"');});
+  it('광장의 이전 조작 기록을 보존하면서 새 정리 문제의 답은 학생에게 맡긴다',()=>{const s=freshSave(),r=initializeFinal(s);r.installed=r.operated=true;s.design.revision++;const before=structuredClone(r),view=restorationView(s);expect(r).toEqual(before);expect(s.final.review?.answers).toEqual([-1,-1,-1,-1,-1]);expect(s.final.review?.claims).toEqual([-1,-1,-1]);expect(view.html).toContain('data-claim-card=');expect(view.html).not.toContain('data-drag="blueprint"');});
   it('새 음원을 한 번 활성화하고 전체 음소거와 이후 배경음 선택은 보존한다',()=>{
     const old=freshSave();delete old.settings.musicVersion;old.settings.music=false;
     expect(migrateSave(old)!.settings.music).toBe(true);expect(old.settings.music).toBe(false);
@@ -155,7 +154,7 @@ describe('리뉴얼 광장 연결 퍼즐의 저장 경계',()=>{
   it('이미 시작한 수첩과 수료 기록에는 연결 퍼즐을 추가하지 않는다',()=>{
     const s=freshSave();s.activities[8]=emptyActivity();s.activities[8].values.puzzleRevision=2;
     s.final.review={version:1,page:0,answers:[-1,-1,-1,-1,-1]};
-    expect(restorationView(s).html).toContain('data-review-answer');
+    expect(restorationView(s).html).toContain('data-claim-card');
     expect(restorationView(s).html).not.toContain('plaza-magnet');
   });
 });
@@ -165,7 +164,7 @@ describe('광장 연결 완료 판정',()=>{
     const s=freshSave();s.final.report=true;
     for(let stage=0;stage<5;stage++){s.completed.push(stage*2+1,stage*2+2);s.evidence.push({stage,date:s.updated,activities:[emptyActivity(),emptyActivity()],summary:[]});}
     restorationView(s);
-    s.final.review!.answers=finalQuestions.map(q=>q.answer);
+    s.final.review!.claims=[1,1,1];
     const a=s.final.puzzle=emptyActivity();
     expect(coreReady(s)).toBe(false);
     for(const key of ['plaza-iron','plaza-distance','plaza-poles'])proof(a,key);

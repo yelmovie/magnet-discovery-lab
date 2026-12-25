@@ -1,7 +1,7 @@
 import type { Save } from './domain';
 import { keyRescueText } from './mission-content';
 
-export interface FinalReview { version: 1; page: number; answers: number[]; first?: number[] }
+export interface FinalReview { version: 1; page: number; answers: number[]; first?: number[]; claims?: number[] }
 export const finalQuestions = [
   {
     tab:'우편함', note:'자석을 넣고 빼며 덮개가 열리는지 비교했어.',
@@ -45,6 +45,17 @@ export const finalQuestions = [
   },
 ] as const;
 
+// 12-25: the goblin's wrong claims, each answered with one of the learner's own experiment records (activity numbers).
+// The plaza devices already re-test iron, distance, the same-pole push and glass, so these three look elsewhere.
+export const finalClaims = [
+  { activity: 2, tab: '우편함', say: '우편함 덮개는 자석이 없어도 저절로 꼭 닫혀 있어!', cards: [7, 2, 4],
+    clue: finalQuestions[0].retry, why: finalQuestions[0].reason, discovery: finalQuestions[0].discovery },
+  { activity: 3, tab: '재료 분류', say: '반짝이는 금속이면 뭐든 자석에 다 붙어!', cards: [8, 2, 3],
+    clue: '여러 재료에 자석을 대 보고 나눈 기록을 찾아봐.', why: '알루미늄 포일은 반짝이는 금속인데도 자석에 붙지 않았어.', discovery: '반짝여도 철이 아닌 금속은 자석에 붙지 않아.' },
+  { activity: 5, tab: '두 극', say: '자석과 자석은 밀어내기만 해. 서로 당기는 일은 절대 없어!', cards: [5, 4, 3],
+    clue: '자석 두 개의 끝을 마주 대 본 기록을 찾아봐.', why: finalQuestions[2].reason, discovery: finalQuestions[2].discovery },
+] as const;
+
 // Keep the answer index stable so a saved answer is still valid after an upgrade.
 const workshopQuestion = {
   ...finalQuestions[4],
@@ -77,15 +88,21 @@ export function reviewQuestion(s: Save, index: number) {
 }
 
 export function initializeReview(s:Save):FinalReview {
-  return s.final.review ||= {version:1,page:0,answers:finalQuestions.map(()=>-1)};
+  const review = s.final.review ||= {version:1,page:0,answers:finalQuestions.map(()=>-1)};
+  // A notebook nobody has answered yet moves to the claims; one already under way keeps its old questions.
+  if (!review.claims && review.answers.every(answer => answer < 0)) { review.claims = finalClaims.map(() => -1); review.page = Math.min(review.page, finalClaims.length); }
+  return review;
 }
 export function reviewPassed(review:FinalReview):boolean {
-  return review.version===1 && finalQuestions.every((q,index)=>review.answers[index]===q.answer);
+  if (review.version !== 1) return false;
+  return review.claims ? review.claims.length === finalClaims.length && review.claims.every(claim => claim === 1)
+    : finalQuestions.every((q,index)=>review.answers[index]===q.answer);
 }
 export function validReview(value:unknown):value is FinalReview {
   if(!value||typeof value!=='object')return false;
   const review=value as FinalReview;
   return review.version===1&&Number.isInteger(review.page)&&review.page>=0&&review.page<=finalQuestions.length&&
     Array.isArray(review.answers)&&review.answers.length===finalQuestions.length&&
-    review.answers.every(answer=>Number.isInteger(answer)&&answer>=-1&&answer<=2);
+    review.answers.every(answer=>Number.isInteger(answer)&&answer>=-1&&answer<=2)&&
+    (review.claims===undefined||Array.isArray(review.claims)&&review.claims.length===finalClaims.length&&review.claims.every(claim=>claim===-1||claim===1)&&review.page<=finalClaims.length);
 }
