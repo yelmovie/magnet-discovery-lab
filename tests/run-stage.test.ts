@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { emptyActivity, freshSave, type Activity, type Point, type Save } from '../src/domain';
+import { emptyActivity, freshSave, type Activity, type Point, type Pole, type Save } from '../src/domain';
 import type { Context } from '../src/activity-types';
 import { Surface } from '../src/mission-surface';
 import { delivery, type DeliveryRun, type DeliveryState } from '../src/missions-remote';
-import { deliveryCourse, missionReady } from '../src/mission-model';
+import { deliveryCourse, facingForce, missionReady } from '../src/mission-model';
 import { missionView } from '../src/mission-play';
 import { validTrial } from '../src/trial-records';
-import { arrivalHint, benchPoint, shouldAutoLower, checkpointFor, courseEnd, hintAfterFalls, pickupSticks, practiceItems, resumeSpot, runView, setRunBlocked, UNIT } from '../src/run-stage-rules';
+import { arrivalHint, benchPoint, shouldAutoLower, checkpointFor, courseEnd, courseStart, DOOR_FACE, gateLimit, gatesFor, gateStop, hintAfterFalls, openGates, pickupSticks, practice, practiceEnd, practiceItems, practiceTip, resumeSpot, runView, setRunBlocked, UNIT, type Gates } from '../src/run-stage-rules';
 
 // The 3D course is only an input device and a display. These tests feed it scripted
 // magnet positions and check that the bench model writes the usual records.
@@ -173,6 +173,49 @@ describe('3D 달리기 · 좌표와 구간 규칙', () => {
     setRunBlocked(true);
     expect(runView(fresh, s)).toBe(false);
     expect(missionView(8, fresh, s).html).toContain('data-drag="controller"');
+  });
+});
+
+describe('연습 길 자석 장애물 · 철 다리판과 자석 문', () => {
+  type Plan = (at: { s: number; g: Gates; front: Pole }) => { walk?: boolean; hold?: boolean; flip?: boolean };
+  /** The same steps the 3D course takes each frame: open what the magnet reaches, then walk up to the next shut gate. */
+  function walkLane(plan: Plan) {
+    let s = courseStart, g = gatesFor(s), front: Pole = 'S'; // a fresh course: rear N, so the front end is S
+    for (let t = 0; t < 2000 && s < practiceEnd; t++) {
+      const a = plan({ s, g, front }); if (a.flip) front = front === 'N' ? 'S' : 'N';
+      g = openGates(g, benchPoint(s, 2.2, !!a.hold), !!a.hold, front, .04);
+      if (a.walk) s = Math.min(gateLimit(g, practiceEnd), s + .25);
+    }
+    return { s, g, front };
+  }
+  it('앞으로만 걸으면 첫 틈 앞에서 멈춘다', () => {
+    const run = walkLane(() => ({ walk: true }));
+    expect(run.s).toBeLessThan(practice.gap[0]);
+    expect(run.g).toEqual({ plate: 0, door: 0 });
+  });
+  it('자석을 들고 걸으면 다리판이 끌려와 틈을 덮고, 극을 뒤집어 같은 극으로 문을 밀어 끝까지 간다', () => {
+    const run = walkLane(({ s, g, front }) => s >= gateStop.door - .1 && g.door < 1 && facingForce(front, DOOR_FACE) !== 1 ? { flip: true, hold: true } : { walk: true, hold: true });
+    expect(run.s).toBe(practiceEnd);
+    expect(run.g).toEqual({ plate: 1, door: 1 });
+    expect(run.front).toBe(DOOR_FACE);
+  });
+  it('다른 극을 대면 문은 닫힌 채로 있고, 철 다리판은 어느 극에나 끌려온다', () => {
+    const atDoor = benchPoint(gateStop.door, 2.2, true), atGap = benchPoint(gateStop.plate, 2.2, true);
+    const shut = { plate: 1, door: 0 };
+    expect(openGates(shut, atDoor, true, 'S', 1).door).toBe(0);
+    expect(openGates(shut, atDoor, true, 'N', 1).door).toBe(1);
+    expect(openGates(shut, atDoor, false, 'N', 1).door).toBe(0);
+    for (const front of ['N', 'S'] as const) expect(openGates({ plate: 0, door: 0 }, atGap, true, front, 1).plate).toBe(1);
+    // Too far away: the bench's close-pass rule, as for the clip.
+    expect(openGates({ plate: 0, door: 0 }, benchPoint(practice.gap[1] - 6, 2.2, true), true, 'N', 1).plate).toBe(0);
+    expect(practiceTip(gateStop.door, shut, true, 'S')).toContain('극을 바꿔');
+    expect(practiceTip(gateStop.plate, { plate: 0, door: 0 }, false, 'S')).toContain('자석 들기');
+  });
+  it('이어 하기로 장애물을 지난 곳에서 열면 지난 장애물은 열려 있다', () => {
+    expect(gatesFor(courseStart)).toEqual({ plate: 0, door: 0 });
+    expect(gatesFor(0)).toEqual({ plate: 1, door: 0 });
+    expect(gatesFor(33)).toEqual({ plate: 1, door: 1 });
+    expect(gateLimit(gatesFor(33), 56)).toBe(56);
   });
 });
 

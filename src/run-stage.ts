@@ -10,7 +10,7 @@ import { deliveryCourse } from './mission-model';
 import type { DeliveryState } from './missions-remote';
 import type { RunSteer } from './run-input';
 import { blobShadow, cell, Runner, standing, Walker } from './run-character';
-import { benchPoint, checkpointFor, courseEnd, courseStart, fallLine, lane, pickupLine, pickupSticks, practice, practiceEnd, practiceItems, practiceTip, resumeSpot, UNIT } from './run-stage-rules';
+import { benchPoint, checkpointFor, courseEnd, courseStart, DOOR_FACE, fallLine, gateLimit, gatesFor, lane, openGates, pickupLine, pickupSticks, practice, practiceEnd, practiceItems, practiceTip, resumeSpot, UNIT } from './run-stage-rules';
 
 const z = (s: number) => -s * UNIT, sOf = (worldZ: number) => -worldZ / UNIT;
 const POLE = { N: '#be3d39', S: '#2368a3' } as const;
@@ -77,7 +77,6 @@ export interface RunStage {
   readonly s: number;
   /** One line for the learner: a practice prompt or what just happened. */
   readonly message: string;
-  readonly flipped: boolean;
   attach(host: HTMLElement): void;
   step(dt: number, steer: RunSteer): Point;
   show(state: DeliveryState): void;
@@ -86,10 +85,10 @@ export interface RunStage {
 }
 
 export async function createRunStage(a: Activity, onLost: () => void): Promise<RunStage> {
-  const [walk, poses, friendWalk, villainLeft, villainRight, kit, ground, skyline, shops, props] = await Promise.all([
+  const [walk, poses, friendWalk, plateArt, doorArt, kit, ground, skyline, shops, props] = await Promise.all([
     picture('/assets/adventure/mili-walk-pixel.webp', true), picture('/assets/adventure/mili-poses-pixel.webp', true),
-    picture('/assets/adventure/dangi-walk-pixel.webp', true), picture('/assets/adventure/map-villain-left-v2.webp', true),
-    picture('/assets/adventure/map-villain-right-v2.webp', true), picture('/assets/quest/material-kit.webp'),
+    picture('/assets/adventure/dangi-walk-pixel.webp', true), picture('/assets/run-stage/iron-bridge-plate.webp'),
+    picture('/assets/run-stage/magnet-door.webp'), picture('/assets/quest/material-kit.webp'),
     optional('/assets/run-stage/street-tile.webp'), optional('/assets/run-stage/city-skyline.webp'),
     optional('/assets/run-stage/shop-row.webp'), optional('/assets/run-stage/props-sheet.webp'),
   ]);
@@ -114,7 +113,10 @@ export async function createRunStage(a: Activity, onLost: () => void): Promise<R
   solid.add(slab(BACK, stepFrom, -2.95, 4.75, 0, 1.2, street, 2), slab(stepFrom, stepTo, -2.95, 4.75, practice.stepHeight, 1.2 + practice.stepHeight, stone, 2),
     slab(stepTo, gapFrom, -2.95, 4.75, 0, 1.2, street, 2), slab(gapTo, FAR, -2.95, 4.75, 0, 1.2, street, 2));
   scene.add(solid);
+  // The walkway over the gap is solid from the start; the runner only reaches it once the bridge plate is down (gateLimit).
+  const bridgeFloor = slab(gapFrom - .2, gapTo + .2, lane.left - .3, lane.right + .3, 0, .1, street); solid.add(bridgeFloor);
   const world = new Octree().fromGraphNode(solid);
+  solid.remove(bridgeFloor); bridgeFloor.geometry.dispose();
   scene.add(slab(gapFrom, gapTo, -2.95, 4.75, -2.6, .2, new THREE.MeshBasicMaterial({ color: '#31424a' })));
 
   const wood = new THREE.MeshLambertMaterial({ color: '#8a6a44' }), steel = new THREE.MeshLambertMaterial({ color: '#7d8a8f' }), cream = new THREE.MeshLambertMaterial({ color: '#f1e3c2' });
@@ -207,7 +209,7 @@ export async function createRunStage(a: Activity, onLost: () => void): Promise<R
   const lintel = new THREE.Mesh(new THREE.BoxGeometry(SIDE - 1.2, .1, .1), frame); lintel.position.set((1.3 + SIDE) / 2, 1.45, z(wall)); scene.add(lintel);
   // The walkway door is open on the first stretch and closed on the second, as on the bench.
   const beam = new THREE.Mesh(new THREE.BoxGeometry(2.9, .1, .1), frame); beam.position.set(-.1, HIGH, z(doorS)); scene.add(beam);
-  const door = pane(-1.5, 1.3, doorS, doorS, 0, HIGH), glassSign = sign('유리벽', '#1d7fa0', .46); glassSign.center.set(.5, 0); glassSign.position.set(-.1, HIGH + .06, z(doorS)); scene.add(glassSign);
+  const glassDoor = pane(-1.5, 1.3, doorS, doorS, 0, HIGH), glassSign = sign('유리벽', '#1d7fa0', .46); glassSign.center.set(.5, 0); glassSign.position.set(-.1, HIGH + .06, z(doorS)); scene.add(glassSign);
 
   // --- Cart: basic shapes, so the N end and the S end are exact.
   const cart = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(1.15, .34, 1.7), new THREE.MeshLambertMaterial({ color: '#b78240' })); body.position.y = .55; cart.add(body);
@@ -227,18 +229,26 @@ export async function createRunStage(a: Activity, onLost: () => void): Promise<R
   const spot = new THREE.Mesh(new THREE.RingGeometry(.42, .56, 28), new THREE.MeshBasicMaterial({ color: '#2d7f71', transparent: true, opacity: .8, depthWrite: false }));
   spot.rotation.x = -Math.PI / 2; spot.position.set(.3, .03, 0); scene.add(spot);
 
-  // --- Runner, her hand magnet, the friend and the street goblin.
+  // --- Practice gates (pictures from GPT, 2026-12-25). The iron bridge plate leans up on the far side of the gap and
+  // falls towards the magnet; the magnet door stands where the goblin used to walk and swings away from the same pole.
+  const art = (map: THREE.Texture) => new THREE.MeshLambertMaterial({ map, transparent: true, alphaTest: .4, side: THREE.DoubleSide });
+  const PLATE = { width: lane.right - lane.left + .3, length: (lane.right - lane.left + .3) / 1.275 }; // the picture is 1.275 : 1
+  const plate = new THREE.Group(), plateFace = new THREE.Mesh(new THREE.PlaneGeometry(PLATE.width, PLATE.length), art(plateArt));
+  plateFace.position.y = PLATE.length * .5; plate.add(plateFace); plate.position.set((lane.left + lane.right) / 2, .05, z(gapTo)); scene.add(plate);
+  const DOOR = { width: lane.right - lane.left + .4, height: (lane.right - lane.left + .4) / 1.3 }; // the picture is 1.3 : 1
+  const door = new THREE.Group(), doorFace = new THREE.Mesh(new THREE.PlaneGeometry(DOOR.width, DOOR.height), art(doorArt));
+  doorFace.position.set(DOOR.width / 2, DOOR.height / 2, 0);
+  const doorPole = poleLabel(DOOR_FACE, .5); doorPole.position.set(DOOR.width / 2, DOOR.height / 2, .08);
+  door.add(doorFace, doorPole); door.position.set(lane.left - .2, 0, z(practice.villain)); scene.add(door);
+  for (const x of [lane.left - .26, lane.right + .26]) { const post = new THREE.Mesh(new THREE.BoxGeometry(.12, DOOR.height + .2, .12), wood); post.position.set(x, (DOOR.height + .2) / 2, z(practice.villain)); scene.add(post); }
+
+  // --- Runner, her hand magnet and the friend.
   const runner = new Runner(world, walk, poses), hand = barMagnet(1.04, .18, .36);
   // A wooden grip on her side of the bar: she carries the magnet, it does not hover.
   const grip = new THREE.Mesh(new THREE.BoxGeometry(.34, .07, .07), wood); grip.position.x = -.24; hand.group.add(grip);
   scene.add(runner.group, hand.group);
   const friend = new Walker(friendWalk, 1.35), friendShadow = blobShadow(.34), trail: THREE.Vector3[] = [];
   scene.add(friend.sprite, friendShadow);
-  const goblinArt = { left: villainLeft, right: villainRight };
-  for (const art of Object.values(goblinArt)) cell(art, 6, 1, 0, 0);
-  const goblin = standing(villainRight, 1.35), goblinShadow = blobShadow(.4); goblin.position.set(0, 0, z(practice.villain)); goblinShadow.position.set(0, .02, z(practice.villain));
-  scene.add(goblin, goblinShadow);
-  let goblinX: number = lane.left, goblinWay = 1, goblinRest = 0;
   const items = practiceItems.map(item => {
     const map = kit.clone(); map.needsUpdate = true; cell(map, 3, 2, item.atlas % 3, Math.floor(item.atlas / 3));
     const sprite = standing(map, .62), home = new THREE.Vector3(.75, .12, z(item.s)); sprite.position.copy(home); scene.add(sprite);
@@ -247,7 +257,8 @@ export async function createRunStage(a: Activity, onLost: () => void): Promise<R
 
   const start = resumeSpot(a);
   runner.place(.1, start >= practice.step[0] && start < practice.step[1] ? practice.stepHeight : 0, z(start));
-  let held = true, state: DeliveryState | undefined, message = '', messageFor = 0, flipped = false, lastPole: Pole | undefined;
+  // A fresh run starts with the magnet down: raising it is the first thing the lane asks for.
+  let gates = gatesFor(start), held = gates.plate === 1, state: DeliveryState | undefined, message = '', messageFor = 0, lastPole: Pole | undefined;
   let safeS = start, doneKey = '', focusZ = z(start), clock = 0, stepAt = -1;
   const falls = new Map<number, number>();
   const say = (text: string, seconds = 3.2) => { message = text; messageFor = seconds; };
@@ -257,7 +268,7 @@ export async function createRunStage(a: Activity, onLost: () => void): Promise<R
     clock += dt; messageFor = Math.max(0, messageFor - dt);
     const closed = state?.wall === true;
     const grounded = runner.onFloor;
-    runner.step(dt, steer, { minX: lane.left, maxX: lane.right, minZ: z(courseEnd(closed)), maxZ: z(courseStart - 2) });
+    runner.step(dt, steer, { minX: lane.left, maxX: lane.right, minZ: z(gateLimit(gates, courseEnd(closed))), maxZ: z(courseStart - 2) });
     // Sounds of the run: a whoosh as she leaves the ground, a footfall every 0.28 s while she is steered along the floor.
     if (steer.jump && grounded && !runner.onFloor && runner.velocity.y > 0) playEffect('jump');
     else if (dt > 0 && (steer.x || steer.y) && runner.onFloor && !runner.busy && Math.hypot(runner.velocity.x, runner.velocity.z) > .4 && clock - stepAt >= .28) { stepAt = clock; playFootstep(); }
@@ -270,17 +281,13 @@ export async function createRunStage(a: Activity, onLost: () => void): Promise<R
       // A soft thud as she drops out of sight, then she is back at the checkpoint (it used to be silent).
       playEffect('fall');
     }
-    // The goblin only makes the runner stumble. The cart and the records are untouched.
-    goblinRest = Math.max(0, goblinRest - dt);
-    goblinX += goblinWay * dt * 1.25;
-    if (goblinX > lane.right - .1 || goblinX < lane.left + .1) { goblinWay *= -1; goblinX = Math.max(lane.left + .1, Math.min(lane.right - .1, goblinX)); }
-    goblin.material.map = goblinWay > 0 ? goblinArt.right : goblinArt.left;
-    cell(goblin.material.map, 6, 1, goblinRest > 0 ? 4 : 0, 0);
-    goblin.position.set(goblinX, Math.abs(Math.sin(clock * 5)) * .06, z(practice.villain)); goblinShadow.position.x = goblinX;
-    if (!goblinRest && !runner.busy && Math.hypot(runner.position.x - goblinX, runner.position.z - goblin.position.z) < .75 && runner.position.y < .9) {
-      goblinRest = 1.6; runner.flinch(Math.sign(runner.position.z - goblin.position.z) || 1); say('도깨비와 부딪혔어! 괜찮아, 다시 지나가 보자.'); playEffect('bump');
-    }
     const magnet = magnetPoint();
+    // The gates answer to the same magnet point the bench uses. The front end of the bar faces the door.
+    if (state) {
+      const before = gates; gates = openGates(gates, magnet, held, opposite(state.pole), dt);
+      if (before.plate < 1 && gates.plate === 1) { say('철 다리판이 자석에 끌려와 틈을 덮었어! 철은 자석에 끌려.', 4); playEffect('snap'); }
+      if (before.door < 1 && gates.door === 1) { say('같은 극끼리 밀어서 문이 열렸어!', 4); playEffect('lid'); }
+    }
     for (const item of items) {
       const at = { x: item.s, y: benchPoint(0, lane.rail - item.home.x, true).y };
       if (!item.stuck && held && pickupSticks(item.id, magnet, at)) { item.stuck = true; say(pickupLine(item.id, item.name), 4); playEffect('pick'); }
@@ -292,7 +299,6 @@ export async function createRunStage(a: Activity, onLost: () => void): Promise<R
   function show(next: DeliveryState) {
     if (lost) return;
     const dt = 1 / 60;
-    if (lastPole && lastPole !== next.pole) flipped = true;
     if (lastPole !== next.pole) { hand.set(next.pole); lastPole = next.pole; }
     const key = `${next.round}:${next.done}`;
     const finished = doneKey === `${next.round}:false` && next.done;
@@ -320,7 +326,10 @@ export async function createRunStage(a: Activity, onLost: () => void): Promise<R
       // Just above the cart, so the high camera shows it over the bay rather than further down the street.
       if (item.pointer.visible) { item.pointer.position.y = 1.45 + Math.abs(Math.sin(clock * 3)) * .22; item.pointer.rotation.y = clock * 1.5; }
     });
-    door.visible = next.wall; glassSign.visible = next.wall;
+    glassDoor.visible = next.wall; glassSign.visible = next.wall;
+    // Falling plate and swinging door, eased so they land softly.
+    const ease = (k: number) => 1 - (1 - k) ** 3;
+    plate.rotation.x = ease(gates.plate) * Math.PI / 2; door.rotation.y = ease(gates.door) * 1.4;
     const p = runner.position, lift = held ? .86 : .34;
     hand.group.position.set(p.x + .52, p.y + lift, p.z);
     hand.group.rotation.x = held ? 0 : Math.PI / 2;
@@ -343,7 +352,7 @@ export async function createRunStage(a: Activity, onLost: () => void): Promise<R
     const behind = trail[0], fx = behind.x - .55 - friend.sprite.position.x, fz = behind.z + .5 - friend.sprite.position.z;
     friend.face(fx, fz, Math.hypot(fx, fz) > .012, dt);
     friend.sprite.position.set(behind.x - .55, Math.max(0, behind.y), behind.z + .5); friendShadow.position.set(behind.x - .55, .02, behind.z + .5);
-    friendShadow.visible = behind.y > -.3 && !(sOf(behind.z) > practice.gap[0] && sOf(behind.z) < practice.gap[1]);
+    friendShadow.visible = behind.y > -.3 && (gates.plate === 1 || !(sOf(behind.z) > practice.gap[0] && sOf(behind.z) < practice.gap[1]));
     // Fixed chase camera. Near the cart it looks between the runner and the cart, so who is in front stays visible.
     const s = sOf(p.z), near = Math.abs(next.car - s) < 22 ? Math.max(-7, Math.min(2.5, (next.car - s) * .45)) : 0;
     focusZ += (z(s + near) - focusZ) * .12;
@@ -361,8 +370,11 @@ export async function createRunStage(a: Activity, onLost: () => void): Promise<R
   return {
     get held() { return held; }, set held(value: boolean) { held = value; },
     get s() { return sOf(runner.position.z); },
-    get message() { return messageFor > 0 ? message : state && sOf(runner.position.z) < practiceEnd ? practiceTip(sOf(runner.position.z), flipped) : ''; },
-    get flipped() { return flipped; },
+    get message() {
+      const s = sOf(runner.position.z), tip = state && s < practiceEnd ? practiceTip(s, gates, held, opposite(state.pole)) : '';
+      // While a shut gate holds the runner, its hint wins over an older line (a passing item, say).
+      return messageFor > 0 && !(tip && gateLimit(gates, Infinity) - s < .3) ? message : tip;
+    },
     attach(next) { observer.disconnect(); host = next; host.append(canvas); observer.observe(host); fit(); },
     step, show,
     capture() {
@@ -378,7 +390,7 @@ export async function createRunStage(a: Activity, onLost: () => void): Promise<R
         mesh.geometry?.dispose();
         for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) { if (!material) continue; (material as THREE.MeshBasicMaterial).map?.dispose(); material.dispose(); }
       });
-      for (const texture of [walk, poses, friendWalk, villainLeft, villainRight, kit, ground, skyline, shops, props]) texture?.dispose();
+      for (const texture of [walk, poses, friendWalk, plateArt, doorArt, kit, ground, skyline, shops, props]) texture?.dispose();
       renderer.dispose(); canvas.remove();
     },
   };

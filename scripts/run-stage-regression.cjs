@@ -66,19 +66,33 @@ async function play(page, control, shots) {
   await page.locator('[data-mission="crisis-go"]').click();
   assert.equal((await activity(page)).values.view, 'run');
   await page.screenshot({ path: `${out}/${shots}-1-start.png` });
-  // Practice lane: walk, jump the step and the gap.
+  // Practice lane: jump the step, then the magnet gates. Walking alone stops at the gap.
   await control.hold('up');
   let jumps = 0;
-  await until(page, async () => { const s = await at(page); if (s < 1 && ++jumps % 7 === 0) await control.jump(); return s >= 4; }, '연습 길 통과', 60000);
+  await until(page, async () => { const s = await at(page); if (s < -12 && ++jumps % 7 === 0) await control.jump(); return s >= -6; }, '틈 앞까지', 60000);
+  await page.waitForTimeout(900);
+  assert.ok(await at(page) < -5, '자석을 들지 않고 걷기만 하면 틈 앞에서 멈춘다');
+  await page.screenshot({ path: `${out}/${shots}-1a-gap.png` });
+  await control.lower(); // 「자석 들기」: the iron plate falls across the gap
+  await until(page, async () => await at(page) >= -3.5, '다리판 위로', 20000);
+  await page.screenshot({ path: `${out}/${shots}-1a-bridge.png` });
+  await until(page, async () => await at(page) >= 7.5, '다리판 건너 문 앞까지', 20000);
+  await page.waitForTimeout(900);
+  assert.ok(await at(page) < 8.5, '다른 극을 대면 자석 문은 닫힌 채로 있다');
+  await page.screenshot({ path: `${out}/${shots}-1b-door.png` });
+  // The cart sits beyond the magnet's reach (18) from anywhere in front of the door.
   assert.ok(await car(page) === 27, '힘이 닿지 않는 연습 길에서는 수레가 움직이지 않는다');
-  check(`${shots} ${control.name}: 연습 길(턱·틈)을 지나 출발역에 닿는다`);
+  await control.flip();
+  await until(page, async () => await at(page) >= 8.6, '같은 극으로 문 열고 지나기', 20000);
+  await page.screenshot({ path: `${out}/${shots}-1c-open.png` });
+  check(`${shots} ${control.name}: 연습 길 — 걷기만 하면 틈에서 멈추고, 자석으로 다리판을 끌어오고 극을 뒤집어 문을 연다`);
   // Stretch 1: get in front of the cart and keep walking. Once the cart is in the flag bay the runner lowers
   // the magnet by herself and the cart coasts to a stop there, with no timing press.
   await until(page, async () => (await activity(page)).values.segment0 === true, '1구간 끌기 — 깃발 칸에서 저절로 내림');
   await control.release('up');
   await page.screenshot({ path: `${out}/${shots}-2-stretch1.png` });
   assert.equal(await page.locator('[data-action="complete"]').isEnabled(), false, '중간역 정차만으로는 끝나지 않는다');
-  check(`${shots} ${control.name}: 1구간 — 당겨서 중간역 칸에 세운다`);
+  check(`${shots} ${control.name}: 1구간 — 문을 연 극 그대로 뒤에서 밀어 중간역 칸에 세운다`);
   await page.locator('[data-mission="delivery-next"]').click();
   await page.waitForFunction(() => window.__lab.save.activities[8].values.round === 1);
   await page.waitForSelector('.mission-board[data-run-ready]');
@@ -94,7 +108,7 @@ async function play(page, control, shots) {
   await page.screenshot({ path: `${out}/${shots}-3-stretch2.png` });
   const a = await activity(page), proof = key => a.trials.find(t => t.key === key && t.outcome === 'success');
   assert.ok(proof('delivery0') && proof('delivery1'), '증거 delivery0·delivery1');
-  assert.equal(proof('delivery0').conditions.method, 'pull'); assert.equal(proof('delivery1').conditions.method, 'push');
+  assert.equal(proof('delivery0').conditions.method, 'push'); assert.equal(proof('delivery1').conditions.method, 'push');
   assert.equal(proof('delivery1').conditions.course, 'glass-room'); assert.equal(proof('delivery1').conditions.manual, true);
   assert.ok(Math.abs(a.values.car - 60) < 3 && a.values.controlled1 > 5 && a.values.cartMethod1 === 'push');
   await page.waitForFunction(() => document.querySelector('[data-action="complete"]')?.disabled === false);
@@ -167,20 +181,29 @@ async function play(page, control, shots) {
     check('기존 2D 실험대로도 두 구간을 끝까지 배달하고 같은 기록이 남는다');
     assert.deepEqual(run.errors, [], 'console errors'); await run.context.close();
 
-    // 4. Falling into the gap: back to the last point passed, no penalty, and a hint after the third fall.
+    // 4. The gap holds a runner without the magnet (no fall, no jump across), and the gates keep their state across a 2D/3D switch.
     run = await open(browser, { width: 1280, height: 800 }, {}, { 8: { values: { playVersion: 4, mechanicsVersion: 1, paceVersion: 1, puzzleVersion: 1, puzzleRevision: 2, view: 'run', round: 0, crisisSeen: true }, points: { controller: { x: -9, y: 50 } }, records: [], mask: [], trials: [] } });
     await run.page.waitForSelector('.mission-board[data-run-ready]', { timeout: 20000 });
-    const tip = () => run.page.evaluate(() => document.querySelector('.run-tip').textContent);
-    await run.page.keyboard.down('ArrowUp');
-    for (let fall = 1, last = await at(run.page); fall <= 3; fall++) {
-      // A fall shows as the runner jumping back along the course.
-      await until(run.page, async () => { const now = await at(run.page), back = now < last - 4; last = now; return back; }, `${fall}번째 떨어짐`, 15000);
-      assert.ok(Math.abs(last - -11) < 2, `틈 앞 지점으로 돌아온다: ${last}`);
-      assert.ok((await tip()).includes(fall < 3 ? '떨어졌어' : '당이:'), await tip());
+    {
+      const page = run.page, tip = () => page.evaluate(() => document.querySelector('.run-tip').textContent);
+      let lowest = 0;
+      await page.keyboard.down('ArrowUp');
+      for (let i = 0; i < 40; i++) { if (i % 5 === 0) await page.keyboard.press('Space'); await page.waitForTimeout(80); lowest = Math.min(lowest, await at(page)); }
+      const held = await at(page);
+      assert.ok(held < -5 && lowest > -10, `틈 앞에서 멈추고 떨어지지 않는다: ${held}, 가장 뒤 ${lowest}`);
+      assert.ok((await tip()).includes('자석 들기'), await tip());
+      await page.keyboard.press('KeyE');
+      await until(page, async () => await at(page) >= 7.5, '다리판 건너 문 앞까지', 20000);
+      await page.keyboard.up('ArrowUp');
+      assert.ok((await tip()).includes('극을 바꿔'), await tip());
+      await page.locator('[data-mission="view-bench"]').click(); await page.waitForSelector('[data-drag="controller"]');
+      await page.locator('[data-mission="view-run"]').click(); await page.waitForSelector('.mission-board[data-run-ready]', { timeout: 20000 });
+      await page.keyboard.down('ArrowUp'); await page.waitForTimeout(1500); await page.keyboard.up('ArrowUp');
+      const back = await at(page);
+      assert.ok(back > 0 && back < 8.5, `2D를 다녀와도 다리판은 놓인 채, 문은 닫힌 채다: ${back}`);
+      assert.equal((await activity(page)).trials.length, 0); assert.equal(await car(page), 27);
     }
-    await run.page.keyboard.up('ArrowUp');
-    assert.equal((await activity(run.page)).trials.length, 0); assert.equal(await car(run.page), 27);
-    check('틈에 떨어지면 지나온 지점으로 돌아오고, 세 번째에는 당이의 도움말이 나온다');
+    check('틈은 자석 없이 건널 수 없고(떨어지지도 않음), 2D 화면을 다녀와도 다리판·문 판정이 그대로다');
     assert.deepEqual(run.errors, [], 'console errors'); await run.context.close();
 
     // 4b. Lowering the magnet early at the flag leaves the trailing cart short: the tip says to lift it and go on,

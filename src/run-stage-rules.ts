@@ -1,7 +1,7 @@
 // Rules that tie the 3D delivery course to the bench model. No three.js here:
 // the cart is still moved and judged by delivery() in missions-remote.ts.
-import { materials, type Activity, type Point, type Save } from './domain';
-import { deliveryCourse, deliveryRoute, distance, magneticReach } from './mission-model';
+import { materials, type Activity, type Point, type Pole, type Save } from './domain';
+import { deliveryCourse, deliveryRoute, distance, facingForce, magneticReach } from './mission-model';
 
 /** One bench unit (1% of the bench width) is half a metre of course. */
 export const UNIT = .5;
@@ -17,7 +17,7 @@ export function benchPoint(s: number, lateral: number, held: boolean): Point {
 
 /** Course positions in bench units. The stations sit where the bench puts them. */
 export const courseStart = -30;
-export const practice = { step: [-20, -13], stepHeight: .55, gap: [-5, -2], villain: 9, flipTip: 13 } as const;
+export const practice = { step: [-20, -13], stepHeight: .55, gap: [-5, -2], villain: 9 } as const;
 /** How far the runner can go: the glass door closes for the second stretch. */
 export const courseEnd = (wall: boolean) => wall ? deliveryCourse.reach : 56;
 
@@ -39,15 +39,42 @@ export function pickupSticks(id: string, magnet: Point, item: Point): boolean {
 export const pickupLine = (id: string, name: string) =>
   materials.find(m => m.id === id)?.magnetic ? `${name}이 자석에 착 붙었어! 철은 자석에 붙어.` : `${name}은 자석을 가까이 대도 붙지 않아.`;
 
+/**
+ * Practice-lane gates, 0 shut to 1 open. An iron bridge plate stands on the far side of the gap; the magnet door
+ * stands where the goblin used to walk, its N face towards the runner. No new physics: reach and pole force are the bench's.
+ */
+export type Gates = { plate: number; door: number };
+export const DOOR_FACE: Pole = 'N';
+/** Where each shut gate holds the runner. */
+export const gateStop = { plate: practice.gap[0] - .4, door: practice.villain - 1.2 } as const;
+/** Gates the runner already stands beyond are open (resuming further down the course). */
+export const gatesFor = (s: number): Gates => ({ plate: s > gateStop.plate ? 1 : 0, door: s > gateStop.door ? 1 : 0 });
+/** The plate and the door span the walkway, so their nearest point is straight ahead of the magnet. Same close pass as pickupSticks. */
+const gateNear = (magnet: Point, s: number) => { const at = { x: s, y: magnet.y }; return magneticReach(magnet, at, true) && distance(magnet, at) <= 4; };
+/**
+ * One moment at the gates. `front` is the pole on the front end of the runner's magnet, the end that faces the door.
+ * Iron comes to either pole and falls across the gap; the door is only pushed open by the same pole.
+ */
+export function openGates(g: Gates, magnet: Point, held: boolean, front: Pole, dt: number): Gates {
+  return {
+    plate: g.plate < 1 && held && gateNear(magnet, practice.gap[1]) ? Math.min(1, g.plate + dt * 2) : g.plate,
+    door: g.door < 1 && held && gateNear(magnet, practice.villain) && facingForce(front, DOOR_FACE) === 1 ? Math.min(1, g.door + dt * 2.5) : g.door,
+  };
+}
+/** How far along the course the runner may walk: a shut gate holds her in front of it. */
+export const gateLimit = (g: Gates, end: number) => g.plate < 1 ? gateStop.plate : g.door < 1 ? gateStop.door : end;
+
 /** Practice-lane prompts: one small thing to try at each spot. Past the lane the delivery status takes over. */
 export const practiceEnd = 16;
-export function practiceTip(s: number, flipped: boolean): string {
-  if (s < -21) return '방향판 ▲를 누르면 앞으로 가. 자석을 들고 걸어 보자!';
+export function practiceTip(s: number, g: Gates, held: boolean, front: Pole): string {
+  if (s < -21) return held ? '자석을 들고 ▲로 걸어 보자! 길가 물건에 자석을 대 봐.' : '「자석 들기」를 눌러 자석을 들고 ▲로 걸어 보자!';
   if (s < -13) return '턱이야! 점프 버튼으로 뛰어올라 봐.';
-  if (s >= -9 && s < -2) return '틈이 있어. 달리면서 점프!';
-  if (s >= 2 && s < practice.villain) return '도깨비가 길을 왔다 갔다 해. 틈을 보고 지나가자.';
-  if (s >= practice.villain + 1 && s < practiceEnd && !flipped) return '극 뒤집기를 눌러 봐. 자석의 앞뒤 극이 바뀌어.';
-  if (s >= practice.villain + 1 && s < practiceEnd) return '저 앞이 출발역이야. 수레에 자석을 가까이 가져가 봐!';
+  if (g.plate < 1 && s >= -9) return held ? '틈 건너편에 철 다리판이 서 있어. 자석을 들고 가까이 가 봐.' : '틈이라 건널 수 없어. 「자석 들기」를 눌러 볼까?';
+  if (g.door < 1 && s >= 2) {
+    if (!held) return '자석 문이야. 「자석 들기」를 눌러 자석을 문에 대 봐.';
+    return s >= gateStop.door - .5 && facingForce(front, DOOR_FACE) !== 1 ? '문이 자석 쪽으로 끌려와 꽉 닫혔어. 극을 바꿔 볼까?' : '자석 문이야. 자석을 문에 가까이 대 봐.';
+  }
+  if (s >= practice.villain && s < practiceEnd) return '저 앞이 출발역이야. 수레에 자석을 가까이 가져가 봐!';
   return '';
 }
 export const fallLine = (falls: number) => hintAfterFalls(falls)

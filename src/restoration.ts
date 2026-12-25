@@ -33,6 +33,8 @@ function recordPhotos(s:Save,stage:number) {
   return experimentScenes(stage*2+1,keptRecords(s));
 }
 
+// The narrow note card must not split '다른 / 극은' across lines.
+const keepPolesTogether=(html:string)=>html.replace(/(같은|다른) 극/g,'$1&nbsp;극');
 /** The goblin says something wrong; the learner answers with one of their own experiment photos. A wrong photo only says where to look. */
 function claimsView(s:Save,review:FinalReview,preview:boolean):View {
   const claims=review.claims!,firstPending=claims.findIndex(c=>c!==1),total=finalClaims.length;
@@ -45,7 +47,7 @@ function claimsView(s:Save,review:FinalReview,preview:boolean):View {
     <ul>${finalClaims.map((item,i)=>`<li><img src="/assets/quest/resident-${Math.floor((item.activity-1)/2)+1}.webp" alt=""><div><b>${item.tab}</b><p>${emphasizeScience(item.discovery)}</p></div><span aria-label="${claims[i]===1?'내 기록으로 바로잡음':'아직 고르지 않음'}">${claims[i]===1?'✓':'·'}</span></li>`).join('')}</ul>
     <footer><button type="button" class="btn" data-review-page="0">수첩 다시 보기</button><button type="button" class="btn primary" data-restoration="finish" ${!done&&!preview?'disabled':''}>${preview?'축제 미리보기':'도시 축제 열기'} ${icon('spark',22)}</button></footer></div>`:`
     <div class="final-review-pages final-claim-pages"><aside class="final-experiment-note final-claim-goblin" aria-label="도깨비의 주장"><span class="final-note-tag">도깨비의 주장 ${index+1} / ${total}</span><div class="final-goblin" aria-hidden="true"></div>
-    <div class="final-pencil-rule" data-written="${solved}">${solved?emphasizeScience(claim.discovery):''}</div></aside>
+    <div class="final-pencil-rule" data-written="${solved}">${solved?keepPolesTogether(emphasizeScience(claim.discovery)):''}</div></aside>
     <section class="final-question" aria-labelledby="final-question-title"><span class="final-question-label">도깨비가 이렇게 말했어</span><h1 id="final-question-title" class="final-claim-say" tabindex="-1" data-review-heading>${claim.say}</h1>
     <p class="final-answer-instruction">틀린 말이라는 걸 보여 줄 내 실험 사진을 골라 줘</p><div class="final-answer-options final-claim-cards" role="group" aria-label="반박할 내 실험 기록">${claim.cards.map(n=>`<button type="button" data-claim-card="${n}" class="final-answer final-claim-card${solved&&n===claim.activity?' is-correct':''}" ${solved?'disabled':''}>${experimentFigure(n,records,true)}</button>`).join('')}</div>
     <div class="final-answer-feedback" role="status" aria-live="polite" data-result="${solved?'correct':'waiting'}">${solved?`<strong>맞아! 내 기록이 증거야.</strong><span>${emphasizeScience(claim.why)}</span>`:'<span>내가 직접 해 본 실험 중에서 찾아봐.</span>'}</div>
