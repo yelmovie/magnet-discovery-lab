@@ -29,6 +29,19 @@ export function bindRunInput(root: HTMLElement, blocked: () => boolean, actions:
   const jumpButton = root.querySelector<HTMLButtonElement>('[data-run="jump"]');
   jumpButton?.addEventListener('pointerdown', event => { if (!blocked() && event.button <= 0) { jump = true; event.preventDefault(); } }, { signal });
   jumpButton?.addEventListener('click', event => { if (!blocked() && event.detail === 0) jump = true; }, { signal });
+  // Flip and lift answer on pointerdown like the jump: with a finger already on ▲ a second finger makes no click.
+  // The click that follows a one-finger tap is then swallowed; a keyboard press (detail 0) still goes through.
+  let pressed: Element | null = null;
+  const action = (event: Event) => (event.target as Element).closest?.('.mission-actions [data-mission="flip"], .mission-actions [data-mission="detach"]');
+  root.addEventListener('pointerdown', event => {
+    const button = action(event);
+    if (!button || blocked() || event.button > 0 || (button as HTMLButtonElement).disabled) return;
+    pressed = button; if (button.matches('[data-mission="flip"]')) actions.flip(); else actions.hold();
+  }, { signal });
+  root.addEventListener('click', event => {
+    const button = action(event);
+    if (button && event.detail > 0 && button === pressed) { pressed = null; event.stopPropagation(); (button as HTMLElement).blur(); }
+  }, { signal, capture: true });
   // After a tap the button gives focus back, so Space jumps again instead of pressing it twice.
   root.addEventListener('click', event => { const button = (event.target as Element).closest<HTMLElement>('.run-controls button, .run-pad button, .mission-actions button'); if (button && event.detail > 0) button.blur(); }, { signal });
   return {

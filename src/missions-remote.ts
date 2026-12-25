@@ -200,7 +200,7 @@ export function delivery(v: Surface, run?: DeliveryRun){
     if(moved&&!connected)status='카트가 멈췄어. 자석을 가까이 대서 다시 움직여 봐.';
     if(connected&&moved)status=cartMoving
       ? `${attract?'다른 극이 당겨':'같은 극이 밀어'} 카트가 ${direction>0?'오른쪽':'왼쪽'}으로 움직여.`
-      : '카트가 멈췄어. 조종 자석을 조금씩 움직여 봐.';
+      : run?'수레가 멈췄어. 내 자석을 들고 조금씩 다가가 봐.':'카트가 멈췄어. 조종 자석을 조금씩 움직여 봐.';
     if(shownFeedback&&performance.now()<feedbackUntil)status=shownFeedback;
     if(moved&&!connected&&speed!==0)status='조금 더 굴러가네. 마찰 때문에 점점 느려져.';
     if(puzzle&&blocked>.4&&!done)status='당기는 자석이 유리벽에 막혔어. 다른 방법을 찾아봐.';

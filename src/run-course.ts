@@ -61,7 +61,7 @@ export function bindRunCourse(v: Surface) {
     // While the tip explains the arrival, the bench status line would repeat it.
     if (board.hasAttribute('data-run-arrival') !== !!arrival) board.toggleAttribute('data-run-arrival', !!arrival);
     board.dataset.runZone = s < practiceEnd ? 'practice' : 'delivery'; board.dataset.runAt = s.toFixed(1);
-    if (text !== shownTip) { shownTip = text; tip.textContent = text; tip.hidden = !text; }
+    if (text !== shownTip) { shownTip = text; tip.textContent = text.replace(/「[^」]*」/g, name => name.replace(/ /g, '\u00a0')); tip.hidden = !text; }
     const front = state.pole === 'N' ? 'S' : 'N', key = `${state.pole}${held}`;
     if (key !== shownChip) {
       shownChip = key;

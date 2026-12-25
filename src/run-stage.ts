@@ -174,11 +174,12 @@ export async function createRunStage(a: Activity, onLost: () => void): Promise<R
 
   // --- Stations, delivery bays and the glass room.
   const POST = 3.55, platform = .18;
+  const stations: { s: number; parts: THREE.Object3D[] }[] = [];
   const station = (text: string, s: number) => {
     // Signs stand on posts on the platform. They do not float.
     const post = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.75, 8), wood); post.position.set(POST, platform + 1.375, z(s));
     const board = sign(text); board.center.set(.5, 0); board.position.set(POST, platform + 2.7, z(s));
-    scene.add(post, board);
+    scene.add(post, board); stations.push({ s, parts: [post, board] });
   };
   // Each bay is the stopping zone the bench judges (goal ± tolerance). The current one is outlined, flagged
   // with a large waving pennant and marked by a bouncing pointer above the rail.
@@ -331,6 +332,8 @@ export async function createRunStage(a: Activity, onLost: () => void): Promise<R
     const ease = (k: number) => 1 - (1 - k) ** 3;
     plate.rotation.x = ease(gates.plate) * Math.PI / 2; door.rotation.y = ease(gates.door) * 1.4;
     const p = runner.position, lift = held ? .86 : .34;
+    // A station sign behind the runner would hang in front of the camera.
+    for (const { s, parts } of stations) { const ahead = s >= sOf(p.z); parts.forEach(part => { part.visible = ahead; }); }
     hand.group.position.set(p.x + .52, p.y + lift, p.z);
     hand.group.rotation.x = held ? 0 : Math.PI / 2;
     hand.materials.forEach(m => { m.opacity = held ? 1 : .5; });
@@ -373,7 +376,7 @@ export async function createRunStage(a: Activity, onLost: () => void): Promise<R
     get message() {
       const s = sOf(runner.position.z), tip = state && s < practiceEnd ? practiceTip(s, gates, held, opposite(state.pole)) : '';
       // While a shut gate holds the runner, its hint wins over an older line (a passing item, say).
-      return messageFor > 0 && !(tip && gateLimit(gates, Infinity) - s < .3) ? message : tip;
+      return messageFor > 0 && !(tip && gateLimit(gates, Infinity) - s <= .5) ? message : tip;
     },
     attach(next) { observer.disconnect(); host = next; host.append(canvas); observer.observe(host); fit(); },
     step, show,

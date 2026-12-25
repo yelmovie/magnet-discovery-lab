@@ -17,8 +17,8 @@ const seedState = (settings = {}, activities = {}) => ({
 const passed = [];
 const check = name => { passed.push(name); console.log('ok -', name); };
 
-async function open(browser, viewport, settings, activities) {
-  const context = await browser.newContext({ viewport }), page = await context.newPage(), errors = [];
+async function open(browser, viewport, settings, activities, options = {}) {
+  const context = await browser.newContext({ viewport, ...options }), page = await context.newPage(), errors = [];
   page.on('pageerror', error => errors.push(String(error)));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   await page.route('**/src/main.ts*', async route => {
@@ -185,7 +185,7 @@ async function play(page, control, shots) {
     run = await open(browser, { width: 1280, height: 800 }, {}, { 8: { values: { playVersion: 4, mechanicsVersion: 1, paceVersion: 1, puzzleVersion: 1, puzzleRevision: 2, view: 'run', round: 0, crisisSeen: true }, points: { controller: { x: -9, y: 50 } }, records: [], mask: [], trials: [] } });
     await run.page.waitForSelector('.mission-board[data-run-ready]', { timeout: 20000 });
     {
-      const page = run.page, tip = () => page.evaluate(() => document.querySelector('.run-tip').textContent);
+      const page = run.page, tip = () => page.evaluate(() => document.querySelector('.run-tip').textContent.replace(/\u00a0/g, ' '));
       let lowest = 0;
       await page.keyboard.down('ArrowUp');
       for (let i = 0; i < 40; i++) { if (i % 5 === 0) await page.keyboard.press('Space'); await page.waitForTimeout(80); lowest = Math.min(lowest, await at(page)); }
@@ -194,7 +194,7 @@ async function play(page, control, shots) {
       assert.ok((await tip()).includes('자석 들기'), await tip());
       await page.keyboard.press('KeyE');
       await until(page, async () => await at(page) >= 7.5, '다리판 건너 문 앞까지', 20000);
-      await page.keyboard.up('ArrowUp');
+      await page.waitForTimeout(500); await page.keyboard.up('ArrowUp');
       assert.ok((await tip()).includes('극을 바꿔'), await tip());
       await page.locator('[data-mission="view-bench"]').click(); await page.waitForSelector('[data-drag="controller"]');
       await page.locator('[data-mission="view-run"]').click(); await page.waitForSelector('.mission-board[data-run-ready]', { timeout: 20000 });
@@ -206,11 +206,46 @@ async function play(page, control, shots) {
     check('틈은 자석 없이 건널 수 없고(떨어지지도 않음), 2D 화면을 다녀와도 다리판·문 판정이 그대로다');
     assert.deepEqual(run.errors, [], 'console errors'); await run.context.close();
 
+    // 4c. Real touch: one finger holds ▲ while a second finger lifts the magnet and flips the pole. A second finger
+    // makes no click, so these buttons must answer on pointerdown; a one-finger tap must still change things once.
+    run = await open(browser, { width: 1024, height: 768 }, {}, { 8: { values: { playVersion: 4, mechanicsVersion: 1, paceVersion: 1, puzzleVersion: 1, puzzleRevision: 2, view: 'run', round: 0, crisisSeen: true }, points: { controller: { x: -9, y: 50 } }, records: [], mask: [], trials: [] } }, { hasTouch: true });
+    {
+      const page = run.page, cdp = await run.context.newCDPSession(page), live = new Map();
+      const mid = async selector => { const b = await page.locator(selector).first().boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+      const send = type => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...live.values()] });
+      const down = async (selector, id) => { live.set(id, { ...(await mid(selector)), id }); await send('touchStart'); };
+      const up = async id => { live.delete(id); await send(live.size ? 'touchMove' : 'touchEnd'); };
+      // Each tap is a new finger: a finger dropped from touchMove is not released in Chrome, so its id cannot press again.
+      let finger = 1;
+      const press = async selector => { const id = ++finger; await down(selector, id); await page.waitForTimeout(70); await up(id); };
+      const pole = async () => (await activity(page)).values.controllerPole ?? 'N';
+      await page.waitForSelector('.mission-board[data-run-ready]', { timeout: 20000 });
+      await down('[data-run-dir="up"]', 1);
+      await until(page, async () => await at(page) > -6, '손가락으로 틈 앞까지', 20000); await page.waitForTimeout(600);
+      assert.ok(await at(page) < -5, '걷기만 하면 틈 앞에서 멈춘다');
+      await press('[data-mission="detach"]');
+      await until(page, async () => await at(page) >= 7.5, '▲를 누른 채 「자석 들기」로 다리판 건너기', 20000);
+      const before = await pole();
+      await press('[data-mission="flip"]');
+      await until(page, async () => await at(page) >= 8.6, '▲를 누른 채 「극 뒤집기」로 문 지나기', 20000);
+      assert.notEqual(await pole(), before, '두 번째 손가락으로 극이 한 번 바뀐다');
+      await up(1);
+      const after = await pole(); await press('[data-mission="flip"]'); await page.waitForTimeout(450);
+      assert.notEqual(await pole(), after, '한 손가락 탭으로 극이 한 번만 바뀐다(뒤따르는 click으로 되돌아가지 않음)');
+      const lifted = () => page.evaluate(() => document.querySelector('.run-magnet').dataset.held);
+      const was = await lifted(); await press('[data-mission="detach"]'); await page.waitForTimeout(450);
+      assert.notEqual(await lifted(), was, '한 손가락 탭으로 「자석 내리기」가 한 번만 된다');
+      const key = await pole(); await page.locator('[data-mission="flip"]').focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(450);
+      assert.notEqual(await pole(), key, '키보드로 단추에 가서 Enter를 누르면 그대로 된다');
+    }
+    check('1024×768 실제 터치: ▲를 누른 채 다른 손가락으로 「자석 들기」·「극 뒤집기」가 되고, 한 손가락 탭은 한 번만 바뀐다');
+    assert.deepEqual(run.errors, [], 'console errors'); await run.context.close();
+
     // 4b. Lowering the magnet early at the flag leaves the trailing cart short: the tip says to lift it and go on,
     // and walking on brings the cart into the bay, where the runner lowers the magnet herself.
     run = await open(browser, { width: 1280, height: 800 }, {}, { 8: { values: { playVersion: 4, mechanicsVersion: 1, paceVersion: 1, puzzleVersion: 1, puzzleRevision: 2, view: 'run', round: 0, crisisSeen: true }, points: { controller: { x: 20, y: 50 } }, records: [], mask: [], trials: [] } });
     {
-      const page = run.page, control = keyboard(page), tip = () => page.evaluate(() => { const t = document.querySelector('.run-tip'); return t.hidden ? '' : t.textContent; });
+      const page = run.page, control = keyboard(page), tip = () => page.evaluate(() => { const t = document.querySelector('.run-tip'); return t.hidden ? '' : t.textContent.replace(/\u00a0/g, ' '); });
       await page.waitForSelector('.mission-board[data-run-ready]', { timeout: 20000 });
       const crisis = page.locator('[data-mission="crisis-go"]'); if (await crisis.count()) await crisis.click();
       await control.hold('up'); await until(page, async () => await at(page) >= 44, '깃발까지 걷기'); await control.release('up');

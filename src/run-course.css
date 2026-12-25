@@ -5,6 +5,7 @@
 #app .run-mode .run-loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: #234f4b; font-size: clamp(18px, 1.8vw, 26px); font-weight: 700; }
 
 body.quest-mode #app .screen-8 .run-mode .mission-board > :is(.run-progress, .run-tip, .run-magnet, .run-pad, .run-controls, .run-model-note, .delivery-state, .mission-actions, .puzzle-crisis, .inquiry-prompt-host) { z-index: 4; }
+body.quest-mode #app .screen-8 .run-mode .mission-board > .puzzle-crisis { z-index: 5; }
 #app .run-mode .run-progress { position: absolute; top: 2.2%; left: 50%; translate: -50% 0; display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; pointer-events: none; }
 #app .run-mode .run-progress li { padding: 5px 12px; border: 2px solid #c5ac76; border-radius: 999px; background: #fffdf0d9; color: #5a6b62; font-size: clamp(14px, 1.15vw, 18px); font-weight: 700; white-space: nowrap; }
 #app .run-mode .run-progress li[data-state='now'] { border-color: #2b7068; background: #2b7068; color: #fff; }
