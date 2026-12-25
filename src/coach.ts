@@ -19,7 +19,7 @@ function doorCoach(a: Activity): { action: string; focus: string } {
   const tried=typeof a.values.reaction==='string'&&a.values.reaction!=='';
   if(level>=3)return pull?{action:'이번 문은 당겨야 열려. 빗장과 다른 극을 마주 보게 해 줘',focus:'probe'}
     :{action:tried?'빗장이 당겨졌어. 기준 자석 뒤집기를 눌러 같은 극을 대 봐':'빗장을 밀어낼 극이 빗장을 향하게 해서 점선 자리에 대 봐',focus:tried?'flip':'probe'};
-  if(level===2)return {action:`아래 표에서 빗장이 ${pull?'당겨졌던':'밀려났던'} 줄을 찾아, 마주 본 극을 견줘 봐`,focus:'probe'};
+  if(level===2)return {action:`비교 표에서 빗장이 ${pull?'당겨졌던':'밀려났던'} 줄을 찾아, 마주 본 극을 견줘 봐`,focus:'probe'};
   if(level===1)return {action:'빗장 끝 스티커 글자와, 기준 자석에서 빗장을 향한 끝 글자를 봐',focus:'probe'};
   return {action:`${tried?`빗장이 ${a.values.reaction}. `:''}이번 문은 빗장이 ${pull?'자석 쪽으로 끌려와야':'밀려나야'} 열려`,focus:'probe'};
 }

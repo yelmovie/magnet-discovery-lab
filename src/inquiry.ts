@@ -2,7 +2,7 @@ import { record, type Activity, type Save } from './domain';
 import type { View } from './activity-types';
 import { missionView } from './mission-play';
 import { missionReady } from './mission-model';
-import { discoveryFor, inquiries, fieldMissions, playQuestions } from './inquiry-content';
+import { discoveryFor, inquiries, fieldMissions } from './inquiry-content';
 import { defaultFieldSetup, explanationCorrect, fieldResult, inquiryPhase, inquiryReady, routeDirection, type FieldSetup } from './inquiry-model';
 import { icon, magnet, objectArt, equipmentArt, sceneArt } from './art';
 import { trialPicture, readableRecord } from './trial-records';
@@ -66,12 +66,8 @@ function replayStrip(n:number,s:Save){
 }
 /** Step tabs live in the mission head, so call this after inquiryView has settled the phase. */
 export function inquirySteps(n:number,a:Activity):string {
-  if(a.values.inquiryVersion===2){
-    const phase=inquiryPhase(a),playing=phase==='experiment';
-    if(!playing)return '';
-    const question=a.values.liveKeyRescue===true?'자석을 가까이 가져가면 철 열쇠는 어떻게 움직일까?':playQuestions[n-1];
-    return `<div class="inquiry-steps play-steps"><details class="play-question"><summary>예상해 보기</summary><div class="play-question-copy"><p>${question}</p></div></details></div>`;
-  }
+  // The folded "예상해 보기" line was skipped unread; activities 4 and 5 now ask with pictures on the bench instead.
+  if(a.values.inquiryVersion===2)return '';
   const phase=inquiryPhase(a), index={predict:0,experiment:1,explain:2,apply:3,complete:n%2?2:3}[phase];
   const labels=n%2?['예상하기','직접 실험','증거로 설명']:['예상하기','직접 실험','증거로 설명','현장 의뢰'];
   return `<nav class="inquiry-steps" aria-label="탐구 단계"><strong class="sr-only">탐구 단계</strong>${labels.map((t,i)=>`<span class="${i===index?'active':i<index?'done':''}" ${i===index?'aria-current="step"':''}><b>${i<index?'✓':i+1}</b>${t}</span>`).join('')}</nav>`;

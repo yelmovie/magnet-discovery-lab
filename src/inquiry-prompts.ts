@@ -3,14 +3,48 @@ import type { Context } from './activity-types';
 import { mailboxAssembled } from './mailbox-assembly';
 import { missionReady } from './mission-model';
 import { playEffect } from './game-audio';
+import { predictionTag } from './prediction-tag';
 import './inquiry-prompts.css';
 
-type Choice = { id: string; label: string };
+type Choice = { id: string; label: string; art?: string };
 export type WatchCheck = { question: string; choices: string[]; answer: number; retry: string; finding: string };
 export type Prompt = {
-  kind: 'predict' | 'watch' | 'compare'; pending: boolean; question: string; action: string;
-  choices?: Choice[]; predicted?: string; observed?: string; message?: string;
+  kind: 'predict' | 'watch' | 'compare' | 'mine'; pending: boolean; question: string; action: string;
+  choices?: Choice[]; predicted?: string; observed?: string; message?: string; art?: string; matched?: boolean;
 };
+
+// Picture choices are built from the bench's own art so they match what the learner is about to touch.
+const picture = (body: string) => `<svg viewBox="0 0 240 96" aria-hidden="true" focusable="false">${body}</svg>`;
+const bar = (x: number, y: number, w: number, left: 'N' | 'S') => {
+  const h = w * 285 / 1420, size = (h * .62).toFixed(1), right = left === 'N' ? 'S' : 'N';
+  return `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="60 370 1420 285" preserveAspectRatio="none"><image href="/assets/quest/magnet-bar.webp" width="1536" height="1024"${left === 'S' ? ' transform="matrix(-1 0 0 1 1540 0)"' : ''}/></svg>`
+    + [[left, .25], [right, .75]].map(([pole, at]) => `<text x="${x + w * Number(at)}" y="${y + h * .72}" text-anchor="middle" font-size="${size}" font-weight="800" fill="#fff6df">${pole}</text>`).join('');
+};
+const ironKey = (x: number, y: number, w: number) => `<image href="/assets/quest/key-rescue-iron-key.webp" x="${x}" y="${y}" width="${w}" height="${w * .3}"/>`;
+const bolt = (x: number, y: number, w: number, left: 'N' | 'S') => {
+  const h = w * 108 / 316, r = h * .3, end = (pole: string, cx: number) => `<circle cx="${cx}" cy="${y + h / 2}" r="${r}" fill="${pole === 'N' ? '#d94c42' : '#3d83b4'}" stroke="#fff6df" stroke-width="2"/><text x="${cx}" y="${y + h / 2 + r * .45}" text-anchor="middle" font-size="${r * 1.25}" font-weight="800" fill="#fff">${pole}</text>`;
+  return `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="2 2 316 108" preserveAspectRatio="none"><image href="/assets/quest/polarity-parts.webp" width="320" height="448"/></svg>${end(left, x + r * 1.5)}${end(left === 'N' ? 'S' : 'N', x + w - r * 1.5)}`;
+};
+const arrow = (x1: number, x2: number, y: number) => { const d = Math.sign(x2 - x1) * 9; return `<path d="M${x1} ${y}H${x2}M${x2 - d} ${y - 7}L${x2} ${y}L${x2 - d} ${y + 7}" fill="none" stroke="#2f6f63" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`; };
+const keyChoices: Choice[] = [
+  { id: 'before', label: '닿기 전부터 끌려와', art: picture(`${bar(8, 38, 100, 'N')}${ironKey(150, 34, 78)}${arrow(146, 118, 26)}<path d="M200 70h26M206 78h20" stroke="#8a6a43" stroke-width="3" stroke-dasharray="5 5" stroke-linecap="round"/>`) },
+  { id: 'touch', label: '닿아야 붙어', art: picture(`${bar(50, 38, 100, 'N')}${ironKey(150, 34, 78)}<path d="M152 24l-6-9M160 22l2-10M144 30l-10-5" stroke="#c98b2b" stroke-width="3" stroke-linecap="round"/>`) },
+];
+const doorChoices = (face: 'N' | 'S'): Choice[] => {
+  const other = face === 'N' ? 'S' : 'N';
+  return [face, other].map(pole => ({ id: pole === face ? 'same' : 'other', label: `빗장 ${face}극에 ${pole}극 대기`,
+    art: picture(`${bar(6, 39, 100, pole === 'N' ? 'S' : 'N')}${bolt(124, 32, 108, face)}${arrow(110, 120, 24)}`) }));
+};
+/** Activity 4's key and activity 5's pulling door ask for a picture prediction before the magnet moves. */
+function forecast(n: number, a: Activity): { key: string; question: string; choices: Choice[]; result?: string } | null {
+  if (n === 4 && a.values.liveKeyRescue === true)
+    return { key: 'keyPredict', question: '자석을 가까이 가져가면 철 열쇠는 어떻게 움직일까?', choices: keyChoices, result: a.values.keyAttached === true ? 'before' : undefined };
+  // The bolt's facing end is the S pole on this door (missions-poles: hidden pole of round 0).
+  if (n === 5 && a.values.puzzleRevision === 2 && a.values.doorIndex === 1)
+    return { key: 'doorPredict', question: '빗장을 자석 쪽으로 끌어오려면 어떻게 대야 할까?', choices: doorChoices('S'), result: a.values.doorPullOpen === true ? 'other' : undefined };
+  return null;
+}
+const tagWords = { title: '내 예상', same: '예상대로', differ: '예상과 달라', close: '' };
 
 const predictions: Choice[] = [{ id: 'stick', label: '붙을 것 같아' }, { id: 'apart', label: '안 붙을 것 같아' }];
 const comparisons: Choice[] = [{ id: 'same', label: '처음 예상과 같았어' }, { id: 'different', label: '처음 예상과 달랐어' }];
@@ -38,6 +72,14 @@ function comparePrompt(a: Activity): Prompt {
 /** The one small choice this activity is waiting for, if any. Completion rules stay in mission-model. */
 export function currentPrompt(n: number, a: Activity, s: Save): Prompt | null {
   if(n===2&&a.values.mailboxQuickRepair===true)return null;
+  const guess = forecast(n, a);
+  if (guess) {
+    const picked = guess.choices.find(choice => choice.id === a.values[guess.key]);
+    // A save that reached the result before this card existed just carries on.
+    if (!picked) return guess.result ? null : { kind: 'predict', pending: true, question: guess.question, action: '자석을 움직이기 전에 내 예상을 골라 줘', choices: guess.choices, message: '틀려도 괜찮아. 네 생각을 골라 봐.' };
+    const tag = predictionTag(picked.label, guess.result === undefined ? null : guess.result === picked.id, tagWords);
+    return { kind: 'mine', pending: false, question: '내 예상', action: '', predicted: picked.label, art: picked.art, message: tag?.stamp, matched: tag?.matched };
+  }
   const check = watchChecks[n];
   if (n === 1 && mailboxPrompts(a) && a.values.found0 === true && a.values.latch0 !== true && a.values.predict === undefined) {
     return { kind: 'predict', pending: true, question: '덮개를 닫으면 자석과 철판은 어떻게 될까?', action: '덮개를 닫기 전에 내 예상을 골라 줘', choices: predictions, message: '틀려도 괜찮아. 네 생각을 골라 봐.' };
@@ -54,7 +96,12 @@ export const promptPending = (n: number, a: Activity, s: Save) => currentPrompt(
 export function answerPrompt(n: number, a: Activity, s: Save, value: string): void {
   const prompt = currentPrompt(n, a, s);
   if (!prompt?.pending) return;
-  if (prompt.kind === 'predict') {
+  const guess = forecast(n, a);
+  if (prompt.kind === 'predict' && guess) {
+    if (!guess.choices.some(choice => choice.id === value)) return;
+    a.values[guess.key] = value;
+    record(a, { key: 'inquiry-prediction', label: '실험 전 내 예상', result: label(guess.choices, value) });
+  } else if (prompt.kind === 'predict') {
     a.values.predict = value;
     record(a, { key: 'inquiry-prediction', label: '실험 전 내 예상', result: label(predictions, value) });
   } else if (prompt.kind === 'watch') {
@@ -84,7 +131,8 @@ export function recordReflection(a: Activity, d: { choices: string[]; answer: nu
 
 const esc = (text: string) => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 function promptMarkup(p: Prompt): string {
-  const options = p.choices?.length ? `<div class="thinking-options" role="group" aria-label="${esc(p.question)}">${p.choices.map(choice => `<button type="button" class="thinking-option" data-prompt-choice="${choice.id}">${esc(choice.label)}</button>`).join('')}</div>` : '';
+  if (p.kind === 'mine') return `<section class="thinking-card" data-prompt-kind="mine"><h2>${esc(p.question)}</h2><figure class="thinking-mine">${p.art ?? ''}<figcaption>${esc(p.predicted!)}</figcaption></figure>${p.message ? `<b class="prediction-tag" data-matched="${p.matched}">${esc(p.message)}</b>` : ''}</section>`;
+  const options = p.choices?.length ? `<div class="thinking-options" role="group" aria-label="${esc(p.question)}">${p.choices.map(choice => `<button type="button" class="thinking-option${choice.art ? ' has-picture' : ''}" data-prompt-choice="${choice.id}">${choice.art ?? ''}<span>${esc(choice.label)}</span></button>`).join('')}</div>` : '';
   const pair = p.kind === 'compare' ? `<dl class="thinking-pair"><div><dt>처음 예상</dt><dd>${esc(p.predicted!)}</dd></div><div><dt>실제 결과</dt><dd>${esc(p.observed!)}</dd></div></dl>` : '';
   const note = p.message ? `<p class="thinking-note">${esc(p.message)}</p>` : '';
   // The learner answers before an automatic demonstration may close the lid.
@@ -103,6 +151,9 @@ export function bindInquiryPrompts(c: Context, n: number, redraw: () => void): (
       shown = html; host.innerHTML = html;
       host.closest('.mission-board')?.classList.toggle('has-thinking-card', !!prompt);
     }
+    // Until the picture prediction is chosen, the magnets and the flip button do not respond.
+    const locked = prompt?.kind === 'predict' && prompt.pending && (n === 4 || n === 5);
+    c.root.querySelectorAll<HTMLElement>('.mission-board [data-drag], [data-mission*="flip"]').forEach(el => el.toggleAttribute('inert', locked));
     if (focusNext || appeared && prompt?.pending && document.activeElement === document.body) {
       focusNext = false;
       const target = host.querySelector<HTMLElement>('button') ?? c.root.querySelector<HTMLElement>('[data-mission="close-lid"]:not(:disabled):not([hidden])') ?? shell.querySelector<HTMLElement>('[data-action="complete"]:not(:disabled)');

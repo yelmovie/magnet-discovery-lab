@@ -168,3 +168,37 @@ describe('저장 호환', () => {
     expect(migrated.activities[2].values).toEqual({});
   });
 });
+
+describe('활동 4·5의 그림 예상',()=>{
+  const play=(values:Record<string,string|number|boolean>)=>{const a=emptyActivity();a.values={playVersion:4,inquiryVersion:2,inquiryPhase:'experiment',paceVersion:1,puzzleVersion:1,puzzleRevision:2,...values};return a;};
+  it('열쇠 꺼내기는 그림 두 장 중 하나를 고르기 전까지 기다리고, 무엇을 골라도 진행된다',()=>{
+    const s=freshSave();
+    for(const pick of ['before','touch']){
+      const a=play({liveKeyRescue:true}),first=currentPrompt(4,a,s)!;
+      expect(first).toMatchObject({kind:'predict',pending:true});expect(first.choices!.map(c=>c.id)).toEqual(['before','touch']);
+      expect(first.choices!.every(c=>c.art?.includes('<image')&&!/같은 극|다른 극/.test(c.label))).toBe(true);
+      expect(promptPending(4,a,s)).toBe(true);
+      answerPrompt(4,a,s,pick);
+      expect(promptPending(4,a,s)).toBe(false);
+      expect(currentPrompt(4,a,s)).toMatchObject({kind:'mine',message:undefined});
+      a.values.keyAttached=true;
+      expect(currentPrompt(4,a,s)!.message).toBe(pick==='before'?'예상대로':'예상과 달라');
+      expect(a.records.find(r=>r.key==='inquiry-prediction')?.result).toBe(pick==='before'?'닿기 전부터 끌려와':'닿아야 붙어');
+    }
+  });
+  it('두 번째 문에서만 묻고, 문이 열리면 이름표가 붙는다',()=>{
+    const s=freshSave(),a=play({doorOpen:true});
+    expect(currentPrompt(5,a,s)).toBeNull();
+    a.values.doorIndex=1;
+    const ask=currentPrompt(5,a,s)!;expect(ask.kind).toBe('predict');expect(ask.choices!.map(c=>c.label)).toEqual(['빗장 S극에 S극 대기','빗장 S극에 N극 대기']);
+    answerPrompt(5,a,s,'nope');expect(promptPending(5,a,s)).toBe(true);
+    answerPrompt(5,a,s,'same');a.values.doorPullOpen=true;
+    expect(currentPrompt(5,a,s)).toMatchObject({kind:'mine',predicted:'빗장 S극에 S극 대기',message:'예상과 달라',matched:false});
+  });
+  it('예상 카드가 생기기 전에 결과까지 간 저장은 묻지 않고 이어진다',()=>{
+    const s=freshSave();
+    expect(currentPrompt(4,play({liveKeyRescue:true,keyAttached:true}),s)).toBeNull();
+    expect(currentPrompt(5,play({doorIndex:1,doorPullOpen:true}),s)).toBeNull();
+    expect(currentPrompt(3,play({}),s)).toBeNull();
+  });
+});

@@ -20,7 +20,7 @@ export function bindDrag(c: Context, id: string, start: Point, end: (p: Point) =
   // visible position before the next input, including uncommitted arrow moves.
   const syncPosition = () => { const x=Number.parseFloat(el.style.left),y=Number.parseFloat(el.style.top);if(Number.isFinite(x)&&Number.isFinite(y)&&el.style.left.endsWith('%')&&el.style.top.endsWith('%'))p={x,y}; };
   const releasePointer = () => { const captured=pointer;pointer=-1;if(captured>=0&&el.hasPointerCapture(captured))el.releasePointerCapture(captured); };
-  const unavailable = () => (el as HTMLButtonElement).disabled || c.root.inert;
+  const unavailable = () => (el as HTMLButtonElement).disabled || c.root.inert || el.inert;
   const location = (e: PointerEvent) => { const r = board.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * 100, y: (e.clientY - r.top) / r.height * 100 }; };
   el.addEventListener('pointerdown', e => {
     if (!(e instanceof PointerEvent) || e.button !== 0 || !e.isPrimary || active || unavailable() || document.querySelector('.modal-backdrop')) return;

@@ -119,6 +119,8 @@ describe('짧은 탐구 흐름의 안내',()=>{
     a.values.doorMisses=2;expect(coaching(5,a,s).action).not.toMatch(/같은 극|다른 극/);
     a.values.doorMisses=4;expect(coaching(5,a,s)).toMatchObject({action:'빗장이 당겨졌어. 기준 자석 뒤집기를 눌러 같은 극을 대 봐',focus:'flip'});
     a.values.doorIndex=1;a.values.doorOpen=true;delete a.values.doorMisses;delete a.values.reaction;
+    expect(coaching(5,a,s).action).toBe('자석을 움직이기 전에 내 예상을 골라 줘');
+    a.values.doorPredict='same';
     const pull=coaching(5,a,s).action;expect(pull).toContain('끌려와야 열려');expect(pull).not.toMatch(/같은 극|다른 극/);
   });
   it('거리나 종이 배치가 준비되면 옮기기를 반복하지 않고 관찰 버튼을 안내한다',()=>{

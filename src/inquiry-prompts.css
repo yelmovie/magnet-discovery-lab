@@ -50,3 +50,28 @@
 #app .page-report .evidence-card > div > .learning-notes { grid-column: 1 / -1; }
 
 #app .final-review-summary .final-changed { display: block; color: #6b5a2c; font-size: 14px; line-height: 1.3; word-break: keep-all; }
+
+/* Picture predictions (activities 4 and 5): two large picture buttons in the middle of the bench, then a small
+   "내 예상" card in the corner that gets its 예상대로 / 예상과 달라 stamp once the result is seen. */
+#app .inquiry-prompt-host:has(.has-picture) { left: 50%; top: 50%; width: min(600px,90%); min-width: 0; transform: translate(-50%,-50%); }
+#app .thinking-options:has(.has-picture) { grid-template-columns: 1fr 1fr; gap: 12px; }
+#app .thinking-option.has-picture { display: grid; gap: 4px; justify-items: center; padding: 8px; font-size: 18px; }
+#app .thinking-option.has-picture svg, #app .thinking-mine svg { width: 100%; height: auto; border-radius: 10px; background: #f3e4c6; }
+#app .inquiry-prompt-host:has([data-prompt-kind=mine]) { left: 1.5%; top: calc(3% + 14px); width: 184px; min-width: 0; transform: none; }
+@media (max-width:1100px) { #app .inquiry-prompt-host:has([data-prompt-kind=mine]) { top: 3%; } }
+#app .thinking-card[data-prompt-kind=mine] { gap: 4px; padding: 7px 8px; font-size: 16px; }
+#app .thinking-card[data-prompt-kind=mine] h2 { font-size: 16px; }
+#app .thinking-mine { margin: 0; display: grid; gap: 2px; }
+#app .thinking-mine figcaption { font-size: 16px; line-height: 1.25; }
+#app .prediction-tag { justify-self: start; padding: 3px 10px; border-radius: 999px; background: #2f6f63; color: #fffaea; font-size: 18px; transform: rotate(-4deg); }
+#app .prediction-tag[data-matched=false] { background: #b5622b; }
+@media (max-width:759px) and (max-aspect-ratio:1/1) {
+  #app .inquiry-prompt-host:has(.has-picture) { top: auto; bottom: calc(100% + 6px); transform: translateX(-50%); width: min(560px,96%); }
+  #app .inquiry-prompt-host:has([data-prompt-kind=mine]) { top: auto; bottom: calc(100% + 6px); left: 2%; width: 160px; }
+}
+@media (max-height:640px) and (min-aspect-ratio:1/1) {
+  #app .inquiry-prompt-host:has(.has-picture) { top: 50%; left: 50%; width: min(520px,80%); }
+  #app .thinking-option.has-picture { padding: 4px; font-size: 16px; }
+  /* Below the home, back and map buttons, left of the bench. */
+  #app .inquiry-prompt-host:has([data-prompt-kind=mine]) { top: 15%; left: 1%; width: 150px; }
+}
