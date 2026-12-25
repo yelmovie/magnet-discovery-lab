@@ -70,8 +70,13 @@
   #app .inquiry-prompt-host:has([data-prompt-kind=mine]) { top: auto; bottom: calc(100% + 6px); left: 2%; width: 160px; }
 }
 @media (max-height:640px) and (min-aspect-ratio:1/1) {
-  #app .inquiry-prompt-host:has(.has-picture) { top: 50%; left: 50%; width: min(520px,80%); }
+  #app .inquiry-prompt-host:has(.has-picture) { top: 45%; left: 50%; width: min(520px,80%); }
   #app .thinking-option.has-picture { padding: 4px; font-size: 16px; }
-  /* Below the home, back and map buttons, left of the bench. */
-  #app .inquiry-prompt-host:has([data-prompt-kind=mine]) { top: 15%; left: 1%; width: 150px; }
+  /* One row in the open strip under the title: the bench's comparison labels start below it. */
+  #app .inquiry-prompt-host:has([data-prompt-kind=mine]) { top: 11%; left: 50%; width: max-content; max-width: 70%; transform: translateX(-50%); }
+  #app .thinking-card[data-prompt-kind=mine] { grid-auto-flow: column; align-items: center; gap: 10px; padding: 4px 10px; }
+  #app .thinking-mine { grid-template-columns: 88px auto; align-items: center; gap: 8px; }
 }
+/* While the two prediction pictures wait, a soft veil over the locked bench keeps its canvas labels from peeking out around the card. */
+#app .mission-board:has(.thinking-option.has-picture)::after { content: ''; position: absolute; inset: 0; z-index: 5; background: #fffaea99; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); pointer-events: none; }
+#app [data-mission*="flip"][inert] { opacity: .45; }
