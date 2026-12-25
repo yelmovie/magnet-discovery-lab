@@ -57,7 +57,7 @@
 #app .thinking-options:has(.has-picture) { grid-template-columns: 1fr 1fr; gap: 12px; }
 #app .thinking-option.has-picture { display: grid; gap: 4px; justify-items: center; padding: 8px; font-size: 18px; }
 #app .thinking-option.has-picture svg, #app .thinking-mine svg { width: 100%; height: auto; border-radius: 10px; background: #f3e4c6; }
-#app .inquiry-prompt-host:has([data-prompt-kind=mine]) { left: 1.5%; top: calc(3% + 14px); width: 184px; min-width: 0; transform: none; }
+#app .inquiry-prompt-host:has([data-prompt-kind=mine]) { left: 1.5%; top: calc(3% + 26px); width: 184px; min-width: 0; transform: none; }
 @media (max-width:1100px) { #app .inquiry-prompt-host:has([data-prompt-kind=mine]) { top: 3%; } }
 #app .thinking-card[data-prompt-kind=mine] { gap: 4px; padding: 7px 8px; font-size: 16px; }
 #app .thinking-card[data-prompt-kind=mine] h2 { font-size: 16px; }

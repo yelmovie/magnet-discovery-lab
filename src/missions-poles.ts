@@ -7,6 +7,7 @@ import { handRelease, afterHandRelease } from './experiment-hand';
 
 import { doorHints, poleHints, ringHints } from './mission-content';
 import { Surface, W, H, pt } from './mission-surface';
+import { currentPrompt } from './inquiry-prompts';
 
 const polarityParts = {
   covered:[2,2,316,108],
@@ -118,7 +119,8 @@ export function poles(v: Surface){
     // Both poles are offered at the same slot to a magnet that starts from the same place, so the two results sit
     // side by side as one fair comparison. Once the labels are back, each row also says which pair of poles it was.
     const rows=(['N','S'] as Pole[]).map(face=>({face,trial:v.a.trials?.find(t=>t.key===`pole${r}${face}`)}));
-    if(rows.some(row=>row.trial)){
+    // While the second door waits for a picture prediction, its earlier results stay off the bench.
+    if(rows.some(row=>row.trial)&&currentPrompt(5,v.a,v.s)?.kind!=='predict'){
       const known=v.has(`solved${r}`);
       // Labels are drawn at a fixed size on screen, so the line pitch follows the canvas scale (an upright tablet shows it at half size).
       const pitch=Math.max(20,18/Math.max(.5,v.c.root.querySelector('canvas')!.getBoundingClientRect().width/W))*1.3/H*100;

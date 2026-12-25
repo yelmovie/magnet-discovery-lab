@@ -147,3 +147,7 @@
 ## 2026-11-23 인증서 촛농 봉인
 
 사용자가 이번 작업에 직접 제공한 투명 PNG 원본을 알파를 유지한 768px WebP로 변환하여 사용. 원본: 공통 작업 폴더 `_scratch/certificate-wax-20261123/assets/user-wax-seal-reference.png`. 배포본: `assets/ui/certificate-wax-seal-20261123.webp`. 프로젝트별 문구는 별도 텍스트로 합성하며 생성 AI 이미지로 기재하지 않음.
+
+## 2026-12-25 광장 수첩 도깨비
+
+광장 수첩 왼쪽 종이의 큰 도깨비 1장: `adventure/notebook-goblin.webp`(640×572, 투명). Codex 내장 이미지 도구(GPT 이미지, `gpt-imagegen` 스킬)로 생성. 참고 그림은 이 게임의 지도 악당 스프라이트 첫 칸(`adventure/map-villain-right-v2.webp`, G9)과 악당 시안 05(`_scratch/villain-concepts-20261114/villains-01-05.png`). 스프라이트 한 칸(128px)은 수첩에서 크게 보이면 흐려서 새로 그렸다. 원본 PNG(1254×1254)는 외장 `.tmp/art-20261225/goblin-large.png`, 내장 생성 원본은 적용 확인 뒤 지움.
