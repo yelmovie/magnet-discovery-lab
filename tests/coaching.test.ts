@@ -104,11 +104,22 @@ describe('짧은 탐구 흐름의 안내',()=>{
     a.values.repairClosed=false;
     expect(coaching(2,a,s).action).toContain('바깥으로 빼고');expect(coaching(2,a,s).focus).toBe('repair-magnet');
   });
-  it('붙지 않는 재료를 검사했으면 자석 대신 그 재료를 직접 집도록 안내한다',()=>{
+  it('검사한 재료는 붙든 안 붙든 같은 문장과 같은 자리로 안내해 답이 새지 않는다',()=>{
     const a=paced(),s=freshSave();a.values['sorted-clip']=true;a.values['tested-clip']=true;a.values['tested-aluminum']=true;
-    expect(coaching(3,a,s)).toMatchObject({focus:'material-2'});expect(coaching(3,a,s).action).toContain('재료를 직접 집어');expect(coaching(3,a,s).action).not.toMatch(/오른쪽|아래 분류함/);
+    expect(coaching(3,a,s)).toMatchObject({focus:'material-2'});expect(coaching(3,a,s).action).toContain('자석으로 끌거나 손으로 집어');expect(coaching(3,a,s).action).not.toMatch(/오른쪽|아래 분류함/);
+    const b=paced();b.values['tested-clip']=true;
+    expect(coaching(3,b,s).action.replace('철 클립','X')).toBe(coaching(3,a,s).action.replace('알루미늄 포일','X'));
     a.values['sorted-aluminum']=true;expect(coaching(3,a,s).focus).toBe('sweep-magnet');expect(coaching(3,a,s).action).toContain('철못');
     a.values['tested-wood']=true;expect(coaching(3,a,s).focus).toBe('material-3');
+  });
+  it('문은 처음에 목표만 말하고, 네 번 막힌 뒤에야 지금의 극 안내가 나온다',()=>{
+    const s=freshSave(),a=paced();Object.assign(a.values,{puzzleVersion:1,puzzleRevision:2,test0N:true,test0S:true,label0N:true,label0S:true,solved0:true});
+    const first=coaching(5,a,s).action;expect(first).toContain('밀려나야 열려');expect(first).not.toMatch(/같은 극|다른 극/);
+    a.values.reaction='당겨졌어';a.values.doorMisses=1;expect(coaching(5,a,s).action).toBe('빗장이 당겨졌어. 이번 문은 빗장이 밀려나야 열려');
+    a.values.doorMisses=2;expect(coaching(5,a,s).action).not.toMatch(/같은 극|다른 극/);
+    a.values.doorMisses=4;expect(coaching(5,a,s)).toMatchObject({action:'빗장이 당겨졌어. 기준 자석 뒤집기를 눌러 같은 극을 대 봐',focus:'flip'});
+    a.values.doorIndex=1;a.values.doorOpen=true;delete a.values.doorMisses;delete a.values.reaction;
+    const pull=coaching(5,a,s).action;expect(pull).toContain('끌려와야 열려');expect(pull).not.toMatch(/같은 극|다른 극/);
   });
   it('거리나 종이 배치가 준비되면 옮기기를 반복하지 않고 관찰 버튼을 안내한다',()=>{
     const a=paced(),s=freshSave();expect(coaching(4,a,s).focus).toBe('release');

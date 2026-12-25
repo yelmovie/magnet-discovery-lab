@@ -56,8 +56,8 @@ export function plazaPuzzleView(s:Save):View|undefined {
   const a=s.final.puzzle||=emptyActivity();
   if(a.values.notebook===true&&plazaPuzzlePassed(a))return;
   const keys=['plaza-iron','plaza-distance','plaza-poles','plaza-glass'];
-  const labels=['철 부품 연결','틈 너머 열쇠','같은 극으로 밀기','유리 너머 조종'];
-  const goals=['철 부품에 자석을 가까이 댄 뒤, 왼쪽 연결 홈으로 옮겨 줘.','틈 입구에서 철 열쇠를 끌어당긴 뒤 왼쪽으로 꺼내 줘.','같은 극을 마주 보게 해서 빗장을 오른쪽 끝까지 밀어 줘.','유리 밖 자석으로 안쪽 패드를 위쪽 홈까지 옮겨 줘.'];
+  const labels=['철 부품 연결','틈 너머 열쇠','빗장 밀어내기','유리 너머 조종'];
+  const goals=['철 부품에 자석을 가까이 댄 뒤, 왼쪽 연결 홈으로 옮겨 줘.','틈 입구에서 철 열쇠를 끌어당긴 뒤 왼쪽으로 꺼내 줘.','빗장이 오른쪽 끝까지 밀려나야 길이 열려. 조종 자석을 빗장 가까이 대 봐.','유리 밖 자석으로 안쪽 패드를 위쪽 홈까지 옮겨 줘.'];
   const firstMissing=keys.findIndex(key=>!a.trials?.some(t=>t.key===key&&t.outcome==='success'));
   const round=Math.max(0,Math.min(3,Number(a.values.round||0),firstMissing<0?3:firstMissing));
   const done=!!a.trials?.some(t=>t.key===keys[round]&&t.outcome==='success');
@@ -105,7 +105,7 @@ export function plazaPuzzleView(s:Save):View|undefined {
           v.settle({'plaza-object':end},()=>{
             if(round===1){held=true;a.values.held=true;c.touch();v.tell('열쇠가 끌려왔어! 자석을 왼쪽으로 옮겨 틈에서 꺼내 줘.');v.draw();}
             else if(repel)complete();
-            else{v.miss('빗장이 당겨져서 잠금은 그대로야. 밀어낼 방법을 찾아봐.',[goals[round],'빗장 왼쪽 N극과 같은 N극이 마주 보도록 뒤집어 봐.']);v.draw();}
+            else{v.miss('빗장이 당겨져서 잠금은 그대로야. 밀어낼 방법을 찾아봐.',['빗장 왼쪽 끝 글자와, 조종 자석에서 빗장을 향한 끝 글자를 봐.','빗장 왼쪽 N극과 같은 N극이 마주 보도록 뒤집어 봐.']);v.draw();}
           });
         }
         v.draw();

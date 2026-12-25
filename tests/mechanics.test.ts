@@ -9,6 +9,7 @@ import type { Context } from '../src/activity-types';
 import { bindPlacement } from '../src/manipulation';
 import { glassStains } from '../src/aquarium-glass';
 import { padHints, reachHints, ringHints, sortHints } from '../src/mission-content';
+import { coaching } from '../src/coach';
 
 // Exercise the public manipulation events, including the animation clock, without
 // depending on canvas pixels. Visual layout is checked in the actual browser.
@@ -977,7 +978,9 @@ describe('극 퍼즐 코스 · 같은 극으로 여는 문',()=>{
   });
   it('다른 극을 대면 빗장이 당겨져 문이 그대로이고, 뒤집어 같은 극을 대면 열린다',()=>{
     const m=restoreLabels(puzzle());
+    expect(coaching(5,m.a,m.s)).toMatchObject({action:'이번 문은 빗장이 밀려나야 열려',focus:'probe'});
     m.place('probe',dock);tick(1);
+    expect(coaching(5,m.a,m.s).action).toBe('빗장이 당겨졌어. 이번 문은 빗장이 밀려나야 열려');
     expect(m.a.values.doorOpen).not.toBe(true);expect(m.a.values.puzzleMisses).toBe(1);expect(feedback(m)).toContain('당겨져');
     m.place('probe',{x:30,y:54});m.place('probe',dock);tick(1);expect(m.a.values.puzzleMisses).toBe(1);
     m.click('flip');tick(1);m.place('probe',dock);tick(1);

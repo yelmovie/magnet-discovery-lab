@@ -75,7 +75,7 @@ export function poles(v: Surface){
     v.a.points['initial:unknown-magnet']={...initial};v.set('probe',dock);
     v.settle({'unknown-magnet':repel?repelled:contact},()=>{
       reaction=repel?'밀려났어':'당겨졌어';v.a.values.reaction=reaction;probeStart={...dock};
-      if(repel===pulling){playEffect('snap',v.s.settings);v.miss(pulling?`${facing}극을 대니 빗장이 밀려나서 문은 그대로야.`:`${facing}극을 대니 빗장이 당겨져서 문은 그대로야.`,pulling?['빗장이 어느 쪽으로 움직여야 문이 열리는지 살펴봐.','다른 극끼리 마주 보면 끌어당겨. 기준 자석을 뒤집어 봐.']:doorHints);v.draw();return;}
+      if(repel===pulling){playEffect('snap',v.s.settings);v.a.values.doorMisses=Number(v.a.values.doorMisses||0)+1;v.miss(pulling?`${facing}극을 대니 빗장이 밀려나서 문은 그대로야.`:`${facing}극을 대니 빗장이 당겨져서 문은 그대로야.`,pulling?['빗장이 어느 쪽으로 움직여야 문이 열리는지 살펴봐.','다른 극끼리 마주 보면 끌어당겨. 기준 자석을 뒤집어 봐.']:doorHints);v.draw();return;}
       v.mark(pulling?'doorPullOpen':'doorOpen',pulling?'다른 극으로 문 열기':'같은 극으로 문 열기',pulling?'다른 극끼리 당기는 힘으로 빗장을 당겨 문을 열었어.':`빗장의 ${hidden}극에 같은 ${facing}극을 대서 밀어내 문을 열었어.`);
       const trial=v.proof(pulling?'door1':'door0',pulling?'다른 극끼리 당기는 힘으로 문 열기':'같은 극끼리 밀어내는 힘으로 빗장을 밀어 문 열기','success',{facing,hidden,course:'pole-door',method:pulling?'pull':'push'});
       trial.initialObjects=[{id:'probe',...from,pole:probe},{id:'unknown-magnet',...initial,pole:hidden}];
@@ -196,7 +196,7 @@ export function poles(v: Surface){
       v.draw();v.c.touch();v.c.meta();
     },undefined,520);
   });
-  v.button('door-next',()=>{if(!v.has('doorOpen')||v.a.values.doorIndex===1)return;v.a.values.doorIndex=1;delete v.a.values.doorReady;resetTrial();v.refresh();});
+  v.button('door-next',()=>{if(!v.has('doorOpen')||v.a.values.doorIndex===1)return;v.a.values.doorIndex=1;delete v.a.values.doorReady;delete v.a.values.doorMisses;resetTrial();v.refresh();});
   v.button('next',()=>{v.a.values.round=1;delete v.a.values.reaction;v.a.points={};v.refresh();});
 }
 export function rings(v: Surface){

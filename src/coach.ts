@@ -2,7 +2,7 @@ import { ready, type Activity, type Save } from './domain';
 import { materialClassified, sortingSpecimens } from './material-sorting';
 import { keyRescueText, shakePrompt } from './mission-content';
 import { inquiryPhase } from './inquiry-model';
-import { deliveryRoute, distance, cellLabel, clearanceCells, nearRulerMark, missionReady, paperGapMiddle, ringCount, ringFloating, ringPlaced } from './mission-model';
+import { deliveryRoute, distance, cellLabel, clearanceCells, nearRulerMark, missionReady, paperGapMiddle, puzzleHint, ringCount, ringFloating, ringPlaced } from './mission-model';
 import { magnetInstalled, mailbox } from './mailbox';
 import { nextMailboxPart, mailboxParts, partKey, partInstalled } from './mailbox-assembly';
 import { currentPrompt } from './inquiry-prompts';
@@ -13,6 +13,16 @@ export function coachArt() {
 }
 
 export type Coaching = { action: string; clues: string[]; focus: string; done: number; total: number };
+/** A door names only its goal. The pole rule opens one step at a time as the door stops the learner (puzzleHint). */
+function doorCoach(a: Activity): { action: string; focus: string } {
+  const pull=a.values.doorIndex===1,level=puzzleHint(Number(a.values.doorMisses||0));
+  const tried=typeof a.values.reaction==='string'&&a.values.reaction!=='';
+  if(level>=3)return pull?{action:'이번 문은 당겨야 열려. 빗장과 다른 극을 마주 보게 해 줘',focus:'probe'}
+    :{action:tried?'빗장이 당겨졌어. 기준 자석 뒤집기를 눌러 같은 극을 대 봐':'빗장을 밀어낼 극이 빗장을 향하게 해서 점선 자리에 대 봐',focus:tried?'flip':'probe'};
+  if(level===2)return {action:`아래 표에서 빗장이 ${pull?'당겨졌던':'밀려났던'} 줄을 찾아, 마주 본 극을 견줘 봐`,focus:'probe'};
+  if(level===1)return {action:'빗장 끝 스티커 글자와, 기준 자석에서 빗장을 향한 끝 글자를 봐',focus:'probe'};
+  return {action:`${tried?`빗장이 ${a.values.reaction}. `:''}이번 문은 빗장이 ${pull?'자석 쪽으로 끌려와야':'밀려나야'} 열려`,focus:'probe'};
+}
 export function coaching(n: number, a: Activity, s: Save): Coaching {
   if(n===2&&a.values.mailboxQuickRepair===true){
     const next=nextMailboxPart(a);
@@ -72,8 +82,9 @@ export function coaching(n: number, a: Activity, s: Save): Coaching {
         const pending=sortingSpecimens.filter(m=>f(`tested-${m.id}`)&&!f(`sorted-${m.id}`));
         const awaiting=pending.find(m=>!m.magnetic)||pending[0];
         if(awaiting){
-          action=`${awaiting.name}의 반응을 다시 보고, 두 분류함의 기준과 비교해 골라 줘. ${awaiting.magnetic?'자석을 움직여 옮겨도 돼.':'재료를 직접 집어 옮겨도 돼.'}`;
-          focus=awaiting.magnetic?'sweep-magnet':`material-${awaiting.index}`;
+          // One sentence and one focus for every material, so the hint never tells which ones stick.
+          action=`${awaiting.name}의 반응을 다시 보고, 두 분류함의 기준과 비교해 골라 줘. 자석으로 끌거나 손으로 집어 옮겨 봐.`;
+          focus=`material-${awaiting.index}`;
         }else{
           const next=sortingSpecimens.find(m=>!f(`tested-${m.id}`));
           if(next)action=`자석을 가까이 대고 ${next.name}의 반응을 살펴봐`;
@@ -111,8 +122,7 @@ export function coaching(n: number, a: Activity, s: Save): Coaching {
       if(door&&paced){total=a.values.puzzleRevision===2?5:4;done+=Number(f('doorOpen'))+Number(f('doorPullOpen'));}
       if(f('poleReturning')){action='다시 비교하려고 두 자석을 처음 자리에 놓을게.';focus='';}
       else if(door&&!(a.values.doorIndex===1?f('doorPullOpen'):f('doorOpen'))){
-        const tried=typeof a.values.reaction==='string'&&a.values.reaction!=='';
-        action=a.values.doorIndex===1?'이번 문은 당겨야 열려. 빗장과 다른 극을 마주 보게 해 줘':tried?'빗장이 당겨졌어. 기준 자석 뒤집기를 눌러 같은 극을 대 봐':'빗장을 밀어낼 극이 빗장을 향하게 해서 점선 자리에 대 봐';focus=tried?'flip':'probe';
+        ({action,focus}=doorCoach(a));
       }
       else if((f(`test${r}N`)||f(`test${r}S`))&&!labelled){action=both?'두 반응을 근거로 종이 양끝의 물음표에 극 스티커를 붙여 봐':'지금 본 움직임으로 양끝에 극 스티커를 붙여 봐';focus=f(`label${r}N`)?'stickerS':'stickerN';}
       else if(f(`test${r}${facing}`)){action='기준 자석 뒤집기를 눌러 반대 극도 시험해 봐';focus='flip';}
@@ -184,10 +194,11 @@ export function coaching(n: number, a: Activity, s: Save): Coaching {
       if(focus==='release')action='열쇠 움직임 관찰 버튼을 눌러 결과를 살펴봐';
     }
     if(n===5&&f('doorOpen')&&!a.values.doorIndex&&!f('doorPullOpen')){action='첫 문이 열렸어! 당겨 여는 다음 문으로 가자';focus='door-next';}
-    else if(n===5&&a.values.doorIndex===1&&!f('doorPullOpen')){action='이번 문은 빗장을 당겨야 열려. 다른 극을 마주 보게 해 줘';focus='probe';}
     if(n===6&&r<2&&(paced||r===1)&&f(`done${r}`)&&f('platformRaised')){action='친구들이 발판에 올라탔어! 이제 건너편 길과 이어 줘.';focus='next';}
     if(n===8){total=2;done=[0,1].filter(i=>f(`segment${i}`)).length;if(r===0&&f('segment0')){action='정차 완료! 유리벽 너머로 배달하자';focus='delivery-next';}else if(missionReady(n,a,s)&&inquiryPhase(a)==='experiment'){action='배달 완료! 개념 영상으로 방금 본 힘을 살펴보자';focus='complete';}}
   }
+  // The door phase follows a finished pole test, so it must win over the generic "observed" line above.
+  if(n===5&&a.values.puzzleVersion===1&&r===0&&f('solved0')&&f('test0N')&&f('test0S')&&!f('poleReturning')&&!(a.values.doorIndex===1?f('doorPullOpen'):f('doorOpen')))({action,focus}=doorCoach(a));
   if(!focus&&done===total)focus='complete';
   else if(!focus&&action.includes('다음 의뢰 버튼'))focus='next';
   return { action, clues, focus, done, total };
