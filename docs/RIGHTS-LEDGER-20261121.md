@@ -150,4 +150,4 @@
 
 ## 2026-12-25 광장 수첩 도깨비
 
-광장 수첩 왼쪽 종이의 큰 도깨비 1장: `adventure/notebook-goblin.webp`(640×572, 투명). Codex 내장 이미지 도구(GPT 이미지, `gpt-imagegen` 스킬)로 생성. 참고 그림은 이 게임의 지도 악당 스프라이트 첫 칸(`adventure/map-villain-right-v2.webp`, G9)과 악당 시안 05(`_scratch/villain-concepts-20261114/villains-01-05.png`). 스프라이트 한 칸(128px)은 수첩에서 크게 보이면 흐려서 새로 그렸다. 원본 PNG(1254×1254)는 외장 `.tmp/art-20261225/goblin-large.png`, 내장 생성 원본은 적용 확인 뒤 지움.
+광장 수첩 왼쪽 종이의 큰 도깨비 1장: `adventure/notebook-goblin.webp`(640×572, 투명). Codex 내장 이미지 도구(GPT 이미지, `gpt-imagegen` 스킬)로 생성. 참고 그림은 이 게임의 지도 악당 스프라이트 첫 칸(`adventure/map-villain-right-v2.webp`, G9)과 악당 시안 05(`_scratch/villain-concepts-20261114/villains-01-05.png`). 스프라이트 한 칸(128px)은 수첩에서 크게 보이면 흐려서 새로 그렸다. 원본 PNG(1254×1254)는 외장 `.tmp/art-20261225/goblin-large.png`, 내장 생성 원본은 적용 확인 뒤 지움. 같은 날 손에 든 말굽자석의 양 끝이 모두 파랑(S극)으로 보여, 생성 그림을 다시 만들지 않고 자석 부분만 색을 바꿨다(위 팔 빨강 N, 아래 팔 파랑 S, 다른 부분 변화 0픽셀). 수정본 `.tmp/art-20261225/goblin-poles2.png`.

@@ -204,7 +204,9 @@ export function repair(v: Surface){
       v.ctx.save();v.ctx.shadowColor='#3b2b2370';v.ctx.shadowBlur=3;v.ctx.shadowOffsetY=2;
       v.hardware('magnet',loose);v.ctx.restore();
     }
-    v.label(quick?(v.has('with0')?'✓ 흔들어도 닫혀 있어!':mounted?'덮개를 닫고 흔들어 봐!':'빨강·파랑 자석을 홈에 끼워 봐!'):i===2?'새 우편함 · 철판 자리도 맞춰 줘!':`${v.has(`without${i}`)?'✓':'○'} 자석 없이   ${v.has(`with${i}`)?'✓':'○'} 자석 넣고`,pt(50,29),true);
+    // Quick mailbox: the coach bar names the next step, so this line only marks the result.
+    const status=quick?(v.has('with0')?'✓ 흔들어도 닫혀 있어!':''):i===2?'새 우편함 · 철판 자리도 맞춰 줘!':`${v.has(`without${i}`)?'✓':'○'} 자석 없이   ${v.has(`with${i}`)?'✓':'○'} 자석 넣고`;
+    if(status)v.label(status,pt(50,29),true);
   };
   v.drag('repair-magnet',mailbox.looseMagnet,p=>{
     if(puzzle&&!v.has('without0')&&inSocket(p)){v.set('repair-magnet',mailbox.looseMagnet);v.tell('먼저 지금 그대로 덮개를 닫고 흔들어 보자.');v.draw();return;}
@@ -238,7 +240,7 @@ export function repair(v: Surface){
       }else if(quick){
         // Optional: the empty-socket shake stays as its own record beside the magnet one; it never gates the repair.
         v.mark('without0','자석 없이 흔들기','덮개가 덜컹 열렸어.');v.proof('nomagnet0','자석 없이 흔들기','덮개가 열렸어');
-        v.tell('덮개가 덜컹 열렸어! 이번엔 손잡이를 올리고 홈에 자석을 끼워 봐.');
+        v.tell('덮개가 덜컹 열렸어!');
       }else{
         v.mark(`without${i}`,i===2?'새 우편함의 배치 검사':'자석 없이 같은 흔들림','덮개가 다시 열렸어.');
         if(i===2&&installed())v.mark('faultObserved2','고장 증거','자석을 넣어도 멀리 있는 철판을 붙잡지 못했어.');
