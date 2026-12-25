@@ -8,6 +8,12 @@ import { handRelease, afterHandRelease } from './experiment-hand';
 import { doorHints, poleHints, ringHints } from './mission-content';
 import { Surface, W, H, pt } from './mission-surface';
 import { currentPrompt } from './inquiry-prompts';
+import { createChoiceLock, type ChoiceLock } from './choice-lock';
+import type { Activity } from './domain';
+
+// After a ring test goes wrong, flipping waits until the rings were turned once in 3D. Kept for this visit only, never saved.
+const ringLocks=new WeakMap<Activity,ChoiceLock>();
+export const ringLook=(a:Activity)=>{let lock=ringLocks.get(a);if(!lock)ringLocks.set(a,lock=createChoiceLock({pick:['flip'],look:['view3d']}));return lock;};
 
 const polarityParts = {
   covered:[2,2,316,108],
@@ -180,8 +186,11 @@ export function poles(v: Surface){
       v.set(`sticker${pole}`,stickerHome(pole));
       const trial=v.a.trials?.filter(t=>t.key===`pole${r}N`||t.key===`pole${r}S`).at(-1);
       const clue=trial?`${trial.conditions.facing}극을 대니 ${trial.outcome==='repel'?'밀려났어. 같은 극끼리 밀어내':'당겨졌어. 다른 극끼리 당겨'}. `:'';
-      if(observed&&attached&&v.a.values.puzzleVersion===1)v.miss(`${clue}어느 끝인지 살펴보고 다시 붙여 봐.`,poleHints);
-      else v.tell(!observed?'기준 자석을 한 번 가까이 대고 움직임을 먼저 봐.':!attached?'종이로 가린 자석의 물음표 위에 놓아 봐.':`${clue}어느 끝인지 살펴보고 다시 붙여 봐.`);
+      // A wrong end takes the observation back: the next sticker waits for the reference magnet to be offered again.
+      const missed=observed&&attached;
+      if(missed){delete v.a.values[`test${r}N`];delete v.a.values[`test${r}S`];resetTrial();v.set('probe',probeHome);v.set('unknown-magnet',rest);v.c.touch();}
+      if(missed&&v.a.values.puzzleVersion===1)v.miss(`${clue}기준 자석을 점선에 다시 대 보고 어느 끝인지 살펴봐.`,poleHints);
+      else v.tell(!observed?'기준 자석을 한 번 가까이 대고 움직임을 먼저 봐.':!attached?'종이로 가린 자석의 물음표 위에 놓아 봐.':`${clue}기준 자석을 점선에 다시 대 보고 어느 끝인지 살펴봐.`);
       v.draw();return;
     }
     v.set(`sticker${pole}`,end(left));v.mark(`label${r}${pole}`,'자석 끝의 극 복원',`${left?'왼쪽':'오른쪽'} 끝을 ${pole}극으로 표시했어.`);
@@ -241,8 +250,10 @@ export function rings(v: Surface){
     }));
   };
   const snapshot=():TrialObject[]=>Array.from({length:count},(_,i)=>({id:`ring${i}`,...v.p(`ring${i}`,tray(i)),topPole:pole(i),bottomPole:opposite(pole(i))}));
+  const look=ringLook(v.a);
   const flipRing=(i:number)=>{
     if(v.animating||platform&&v.has(`done${r}`))return;
+    if(look.press('flip')==='block')return v.tell('「3D로 돌려 보기」에서 위아래로 마주 보는 두 면을 먼저 살펴봐.');
     v.a.values[`ringPole${i}`]=opposite(pole(i));
     if(platform&&r===2)v.a.values.ringLoweringChanged=true;
     release=0;
@@ -295,6 +306,7 @@ export function rings(v: Surface){
       if(check)check.disabled=v.has('ringReleased')||!allPlaced();
       if(crossed)board.querySelectorAll<HTMLButtonElement>('[data-drag]').forEach(button=>{button.hidden=true;});
     }
+    v.c.root.querySelectorAll<HTMLButtonElement>('[data-mission^="flip-ring"], .ring-flip').forEach(button=>{button.disabled=look.locked;});
     drawStand();
     if(!v.has('ringReleased')&&!v.animating){
       for(let i=0;i<count;i++)if(distance(v.p(`ring${i}`,tray(i)),slot(i))>2){
@@ -343,7 +355,8 @@ export function rings(v: Surface){
       trial.initialObjects=initial;trial.objects=snapshot();
       playEffect(allFloat?'compare':'snap',v.s.settings);
       if(!correct){
-        const wrong=r<2?'다른 극이 마주 본 고리가 붙었어. 고리를 뒤집어 다시 시험해 봐.':'같은 극이 마주 본 고리가 떠 있어. 고리를 뒤집어 다시 시험해 봐.';
+        look.press('flip',{missed:true});
+        const wrong=r<2?'다른 극이 마주 본 고리가 붙었어. 「3D로 돌려 보기」에서 마주 보는 두 면을 살펴본 뒤 뒤집어 봐.':'같은 극이 마주 본 고리가 떠 있어. 「3D로 돌려 보기」에서 마주 보는 두 면을 살펴본 뒤 뒤집어 봐.';
         if(v.a.values.puzzleVersion===1)v.miss(wrong,ringHints);else v.tell(wrong);v.draw();return;
       }
       if(platform)v.a.values[r<2?'platformRaised':'platformCrossed']=true;
@@ -358,5 +371,5 @@ export function rings(v: Surface){
     },t=>{release=handRelease(t);const motion=afterHandRelease(t);return allFloat?1-Math.exp(-5*motion)*Math.cos(6*motion)*(1-motion):Math.min(1,(motion/.78)**2);},900);
   });
   v.button('next',()=>{v.a.values.round=v.compact?2:r+1;v.a.values.ringReleased=false;if(v.compact){for(let i=0;i<count;i++)v.set(`ring${i}`,slot(i));}else v.a.points={};v.refresh();});
-  v.button('view3d',()=>v.c.root.dispatchEvent(new CustomEvent('open-3d',{bubbles:true,detail:{kind:'rings',released:v.has('ringReleased'),rings:Array.from({length:count},(_,i)=>({top:pole(i),onPole:v.has('ringReleased')||ringPlaced(v.a,i)}))}})));
+  v.button('view3d',()=>{if(look.press('view3d')==='open'){v.tell('이제 고리를 뒤집어 다시 시험해 봐.');v.draw();v.c.meta();}v.c.root.dispatchEvent(new CustomEvent('open-3d',{bubbles:true,detail:{kind:'rings',released:v.has('ringReleased'),rings:Array.from({length:count},(_,i)=>({top:pole(i),onPole:v.has('ringReleased')||ringPlaced(v.a,i)}))}}));});
 }

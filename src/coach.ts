@@ -6,6 +6,8 @@ import { deliveryRoute, distance, cellLabel, clearanceCells, nearRulerMark, miss
 import { magnetInstalled, mailbox } from './mailbox';
 import { nextMailboxPart, mailboxParts, partKey, partInstalled } from './mailbox-assembly';
 import { currentPrompt } from './inquiry-prompts';
+import { ringLook } from './missions-poles';
+import { reflectionLocked } from './inquiry';
 
 /** The generated repair companion uses the same existing hint control. */
 export function coachArt() {
@@ -29,8 +31,8 @@ export function coaching(n: number, a: Activity, s: Save): Coaching {
     if(next)return {action:next.action,focus:partKey(next),done:mailboxParts.filter(part=>partInstalled(a,part)).length,total:8,clues:['분리된 부품을 하나씩 초록 점선 자리에 놓아 줘.','부품의 모양과 비어 있는 점선을 비교해. 지금 놓을 부품을 끼워 봐.']};
     const installed=magnetInstalled(a.points['repair-magnet']??mailbox.looseMagnet);
     const closed=a.values.repairClosed===true;
-    const verified=missionReady(n,a,s);
-    const [action,focus]=verified?['수리 완료! 개념영상으로 자석의 역할을 확인해 봐','complete']
+    const verified=missionReady(n,a,s),prompt=currentPrompt(n,a,s);
+    const [action,focus]=prompt?.pending?[prompt.action,prompt.locked?'shake':'']:verified?['수리 완료! 개념영상으로 자석의 역할을 확인해 봐','complete']
       :!installed?closed?['손잡이를 위로 올려 덮개를 열어 봐','lid']:['덮개 안쪽 홈에 자석을 끼워 봐','repair-magnet']
       :!closed?['손잡이를 아래로 내려 덮개를 닫아 봐','lid']:['흔들어서 덮개가 열리지 않는지 확인해 봐','shake'];
     return {action,focus,done:verified?8:closed?7:6,total:8,clues:['덮개 안쪽에 자석이 들어갈 홈이 있어.','덮개를 열고 닫아서 안쪽 부품 사이가 어떻게 달라지는지 비교해.']};
@@ -38,6 +40,7 @@ export function coaching(n: number, a: Activity, s: Save): Coaching {
   const paced = a.values.paceVersion === 1;
   if(a.values.inquiryVersion===2 && inquiryPhase(a)!=='experiment'){
     const complete=inquiryPhase(a)==='complete';
+    if(reflectionLocked(n,a))return {action:'「▶ 개념 다시보기」를 보거나 「실험대로 돌아가 보기」로 다시 살펴봐',clues:[],focus:'',done:1,total:2};
     return {action:complete?'발견 정리 완료! 아래 버튼으로 구역을 고치자':'직접 본 움직임과 맞는 답 하나를 골라 줘',clues:complete?['문제 옆 개념 다시보기에서 실험을 정리할 수 있어.']:['실험으로 돌아가 움직임을 다시 봐. 고른 설명과 멈추거나 움직인 모습을 비교해 줘.'],focus:complete?'complete':'',done:complete?2:1,total:2};
   }
   if(a.values.inquiryVersion===1){
@@ -133,7 +136,8 @@ export function coaching(n: number, a: Activity, s: Save): Coaching {
       total = 3; done = [0, 1, 2].filter(i => f(`done${i}`)).length;
       if(paced){total=2;done=[0,2].filter(i=>f(`done${i}`)).length;}
       action = r < 2 ? '고리를 뒤집어 기둥에 놓고, 손을 떼어 띄워 봐' : paced?'이번에는 위 고리를 뒤집어 두 고리를 붙여 봐':'이번에는 세 고리가 서로 붙도록 배치해'; focus = paced&&r===2?'ring1':'ring0';
-      if(a.values.puzzleRevision===2){
+      if(ringLook(a).locked){action='「3D로 돌려 보기」에서 위아래로 마주 보는 두 면을 먼저 살펴봐';focus='view3d';}
+      else if(a.values.puzzleRevision===2){
         const count=ringCount(a),unplaced=Array.from({length:count},(_,i)=>i).find(i=>!ringPlaced(a,i));
         if(f('ringReleased')){
           action=r<2?'고리가 붙었어. 고리 하나를 뒤집어 다시 시험해 봐.':'발판이 아직 떠 있어. 고리 하나를 뒤집어 다시 시험해 봐.';

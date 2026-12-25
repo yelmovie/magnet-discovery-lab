@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyActivity, freshSave, migrateSave, ready, type Activity, type Save } from '../src/domain';
-import { inquiryNext } from '../src/inquiry';
+import { inquiryNext, reflectionLocked } from '../src/inquiry';
 import { coaching } from '../src/coach';
 import { mailboxParts, partKey } from '../src/mailbox-assembly';
 import { missionReady } from '../src/mission-model';
@@ -200,5 +200,16 @@ describe('활동 4·5의 그림 예상',()=>{
     expect(currentPrompt(4,play({liveKeyRescue:true,keyAttached:true}),s)).toBeNull();
     expect(currentPrompt(5,play({doorIndex:1,doorPullOpen:true}),s)).toBeNull();
     expect(currentPrompt(3,play({}),s)).toBeNull();
+  });
+});
+
+describe('발견 정리 물음 잠금', () => {
+  it('틀린 답을 고르면 다시 보기 전까지 잠기고, 맞힌 답과 처음 고르기에는 잠기지 않는다', () => {
+    const a = emptyActivity(); Object.assign(a.values, { inquiryVersion: 2, inquiryActivity: 6, inquiryPhase: 'explain' });
+    const answer = discoveries[2].answer, wrong = (answer + 1) % 3;
+    expect(reflectionLocked(6, a)).toBe(false);
+    a.values.reflection = wrong; expect(reflectionLocked(6, a)).toBe(true);
+    a.values.reflection = answer; expect(reflectionLocked(6, a)).toBe(false);
+    a.values.reflection = wrong; a.values.inquiryPhase = 'experiment'; expect(reflectionLocked(6, a)).toBe(false);
   });
 });

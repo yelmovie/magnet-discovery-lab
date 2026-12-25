@@ -20,6 +20,7 @@ import { concepts, conceptMarkup, bindConcept } from './concept-video';
 import { bindTrialReplay, trialReplayMarkup } from './trial-replay';
 import { questHud, questTitle } from './quest-ui';
 import { inquiryView, inquiryNext, advanceInquiry, inquirySteps } from './inquiry';
+import { promptPending } from './inquiry-prompts';
 import { inquiryPhase } from './inquiry-model';
 import { missionView, prepareQuickMailbox } from './mission-play';
 import { missionReady } from './mission-model';
@@ -248,7 +249,7 @@ function showPlace(index:number) {
 let currentView: View;
 // Teacher unlock opens every step, so "next" always moves on without writing completion records.
 function nextStep(a: Activity) {
-  if(screen===2&&a.values.mailboxQuickRepair===true)return {label:'개념영상 보기', enabled:missionReady(screen,a,s)};
+  if(screen===2&&a.values.mailboxQuickRepair===true)return {label:'개념영상 보기', enabled:missionReady(screen,a,s)&&(adminOn()||!promptPending(screen,a,s))};
   if(screen===8&&a.values.puzzleRevision===2&&inquiryPhase(a)==='experiment'&&a.values.deliveryConceptSeen!==true)return {label:'개념 영상 보기',enabled:missionReady(screen,a,s)};
   const next = inquiryNext(screen, a, s);
   if (!adminOn()) return next;
@@ -368,7 +369,7 @@ async function finishActivityOnce(conceptDone: boolean) {
     activity.values.deliveryConceptSeen=true;
   }
   if(quick){
-    if(!ready(screen,activity,s))return;
+    if(!ready(screen,activity,s)||!adminOn()&&promptPending(screen,activity,s))return;
     if(!conceptDone){
       remember();
       touch();

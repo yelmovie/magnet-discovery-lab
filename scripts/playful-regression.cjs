@@ -59,6 +59,23 @@ async function quickRepair(){
   assert.equal(await page.locator('[data-action="complete"]').isEnabled(),false,'assembly alone does not finish the repair');
   await put('lid',closed.x,closed.y);await mission('shake');
   await page.waitForFunction(()=>window.__lab.save.activities[2].values.with0===true);
+  await mailboxReason();
+}
+// Since 2026-12-26 the quick mailbox asks its discovery after the shake; a wrong pick waits for one more shake.
+// A save that already finished the mailbox is not asked.
+async function mailboxReason(tap=false){
+  if(!await page.locator('[data-prompt-choice]').count())return;
+  const q=await page.evaluate(async()=>(await import('/src/inquiry-content.ts')).discoveries[0]);
+  const hit=sel=>tap?page.locator(sel).tap():page.locator(sel).click();
+  assert.equal(await page.locator('[data-action="complete"]').isEnabled(),false,'the mailbox question comes before the concept video');
+  assert.notEqual(await page.locator('[data-prompt-choice]').first().getAttribute('data-prompt-choice'),String(q.answer),'the answer is not the first choice');
+  await hit(`[data-prompt-choice="${(q.answer+1)%3}"]`);
+  assert.equal(await page.locator('[data-prompt-choice]:not(:disabled)').count(),0,'a wrong reason closes the choices');
+  await lockShot('mailbox'+(tap?'-touch':''),'[data-mission="shake"]');
+  await hit('[data-mission="shake"]');
+  await page.locator(`[data-prompt-choice="${q.answer}"]:not(:disabled)`).waitFor();
+  await hit(`[data-prompt-choice="${q.answer}"]`);
+  await page.waitForFunction(()=>window.__lab.save.activities[2].values.reflected===true);
 }
 // Since 2026-11-15 a map villain blocks the road after each district. The learner presses the
 // walk button until three hits clear it; the same button then walks into the next building.
@@ -84,6 +101,13 @@ async function conceptContinue(){
   assert.equal(await page.locator('.concept-video').evaluate(video=>video.ended),false);
   await next.click();
 }
+// Since 2026-12-26 a wrong answer closes the choices until one look at the evidence. The look stays on screen.
+async function lockShot(name,look){
+  const v=page.viewportSize(),box=await page.locator(look).first().boundingBox();
+  assert.ok(box&&box.y>=0&&box.y+box.height<=v.height&&box.x>=0&&box.x+box.width<=v.width,`${name}: the look again (${look}) is on screen at ${v.width}x${v.height}: ${JSON.stringify(box)}`);
+  assert.equal(await page.locator(look).first().isEnabled(),true,name+': the look again is open');
+  await page.screenshot({path:out+`/lock-${name}-${v.width}.png`});
+}
 async function bounds(n) {
   const v=page.viewportSize();
   for (const selector of ['.mission-board','.mission-cta:visible','.mission-actions']) {
@@ -106,6 +130,10 @@ async function experiments(n) {
         if(index===2){
           await put('material-2',86,44);
           assert.equal((await save()).activities[3].values['sorted-aluminum'],undefined,'shiny aluminum cannot go in the magnetic bin');
+          // Since 2026-12-26 the wrong bin takes the test back: the other bin waits for the magnet again.
+          await put('material-2',86,70);
+          assert.equal((await save()).activities[3].values['sorted-aluminum'],undefined,'the other bin waits for the magnet again');
+          await put('sweep-magnet',x,y);
         }
         await put('material-'+index,86,70);
       }
@@ -141,7 +169,14 @@ async function experiments(n) {
     await mission('door-next');await page.locator('[data-prompt-choice="other"]').click();await mission('flip');await idle();await put('probe',48,53);await idle();
     assert.equal((await save()).activities[5].values.doorPullOpen,true);
   }
-  if(n===6){for(let i=0;i<2;i++)await put('ring'+i,50,71-i*15);await mission('check');await wait(750);assert.equal(await page.locator('[data-action="complete"]').isEnabled(),false);await page.locator('.ring-flip').nth(1).click();await mission('check');await wait(750);await mission('next');await page.locator('.ring-flip').nth(1).click();await mission('check');await wait(750);}
+  if(n===6){for(let i=0;i<2;i++)await put('ring'+i,50,71-i*15);await mission('check');await wait(750);assert.equal(await page.locator('[data-action="complete"]').isEnabled(),false);
+    // Since 2026-12-26 a wrong ring test closes the flip until the rings were turned once in 3D.
+    // The ring test settles for about a second before it shows the result.
+    await page.waitForFunction(()=>document.querySelectorAll('.ring-flip:disabled').length>0,null,{timeout:5000});
+    assert.equal(await page.locator('.ring-flip').nth(1).isDisabled(),true,'a wrong ring test closes the flip');
+    await lockShot('rings','[data-mission="view3d"]');await mission('view3d');await page.locator('.view3d-dialog').waitFor();await page.locator('.modal-backdrop .modal-close').first().click();
+    await page.locator('.ring-flip:not(:disabled)').first().waitFor();
+    await page.locator('.ring-flip').nth(1).click();await mission('check');await wait(750);await mission('next');await page.locator('.ring-flip').nth(1).click();await mission('check');await wait(750);}
   if(n===7){
     await put('cleaner',77,74);await wait(100);assert.match(await page.locator('.mission-feedback').textContent(),/너무 멀어/);
     await put('cleaner',30,48);await wait(160);
@@ -188,6 +223,13 @@ async function finish(n) {
     const answer=q.answer;
     await options.nth((answer+1)%await options.count()).click();
     assert.equal(await page.locator('[data-action="complete"]').isEnabled(),false);
+    // Since 2026-12-26 a wrong answer closes the choices until the concept replay or the bench is looked at again.
+    // Activity 4 saves the pick before it redraws, so wait for the closed choices.
+    await page.locator(`[data-inquiry-group="reflection"][data-value="${answer}"]:disabled`).waitFor({timeout:5000});
+    assert.equal(await page.locator('[data-inquiry-group="reflection"]:not(:disabled)').count(),0,'a wrong answer closes the choices');
+    await lockShot('question-'+n,'.quiz-video');
+    await page.locator('.quiz-video').click();await conceptContinue();
+    await page.locator(`[data-inquiry-group="reflection"][data-value="${answer}"]:not(:disabled)`).waitFor();
     await page.locator('[data-inquiry-group="reflection"]').nth(answer).click();
     await action('complete');
     assert.equal(await page.locator('.concept-video').count(),0,'no automatic video');
@@ -227,7 +269,15 @@ async function reviewNotebook(start=0){
     const wrong=claim.cards.find(n=>n!==claim.activity);
     await page.locator(`[data-claim-card="${wrong}"]`).click();
     assert.equal(await page.locator('[data-review-next]').isEnabled(),false,'wrong evidence photo '+i+' cannot continue');
-    assert.equal(await page.locator(`[data-claim-card="${wrong}"]`).isDisabled(),true,'a wrong photo is only set aside');
+    // Since 2026-12-26 the other photos wait until the picked photo was looked at large; then it is set aside.
+    assert.equal(await page.locator(`[data-claim-card="${claim.activity}"]`).isDisabled(),true,'the other photos wait for a closer look');
+    if(i===start){
+      await lockShot('claim','.final-claim-card.is-look');
+      // Keyboard: focus stays on the picked photo, Enter enlarges it and Enter on 「다시 고르기」 closes it.
+      await page.keyboard.press('Enter');await page.locator('.final-claim-zoom').waitFor();await page.screenshot({path:out+`/lock-claim-zoom-${page.viewportSize().width}.png`});
+      await page.keyboard.press('Enter');
+    }else{await page.locator(`[data-claim-card="${wrong}"]`).click();await page.locator('[data-claim-zoom-close]').click();}
+    assert.equal(await page.locator(`[data-claim-card="${wrong}"]`).isDisabled(),true,'a wrong photo is set aside after the look');
     await page.locator(`[data-claim-card="${claim.activity}"]`).click();
     await page.locator('[data-review-next]').click();
   }
@@ -316,8 +366,8 @@ async function workshop() {
   assert.equal(await page.locator('.expedition-building.current').getAttribute('data-place'),'5');
   await enterNext();
 }
-async function student() {
-  const context=await fresh({width:1024,height:768});
+async function student(viewport={width:1024,height:768}) {
+  const context=await fresh(viewport);
   const began=Date.now();
   // The building marks the current destination; the arrow lives on the walk button (since 2026-11-13).
   assert.equal(await page.locator('[data-place="0"].current').count(),1);
@@ -351,6 +401,7 @@ async function touchMatrix(){
     await piece.tap();const b=await board.boundingBox();await board.tap({position:{x:b.width*.5,y:b.height*.72}});
     await page.locator('[data-mission="shake"]').tap();
     await page.waitForFunction(()=>window.__lab.save.activities[2].values.with0===true);
+    await mailboxReason(true);
     assert.equal(await page.locator('[data-action="complete"]').isEnabled(),true,'real tap-to-place closes the assembled lid and the shake keeps it shut');
     await page.screenshot({path:out+`/touch-${viewport.width}.png`});check(`${viewport.width}x${viewport.height} real touch placement and layout`);await context.close();
   }
@@ -419,7 +470,7 @@ async function alternateAndReplay(original){
   check('workshop re-exploration preserves the original invention and five district records');await context.close();
 }
 (async()=>{try{
-  browser=await chromium.launch({...(process.env.CHROME_PATH ? {executablePath:process.env.CHROME_PATH} : {channel:'chrome'}),headless:true});
-  await teacherUnlock();const original=await student();await touchMatrix();await alternateAndReplay(original);assert.equal(results.some(r=>r.status==='fail'),false);
+  browser=await chromium.launch({...(process.env.CHROME_PATH ? {executablePath:process.env.CHROME_PATH} : {channel:'chrome'}),headless:true,args:['--mute-audio']});
+  await teacherUnlock();const original=await student();await student({width:1280,height:800});await touchMatrix();await alternateAndReplay(original);assert.equal(results.some(r=>r.status==='fail'),false);
 }catch(error){console.error(error);results.push({name:'regression',status:'fail',message:error.stack});if(page&&!page.isClosed())await page.screenshot({path:out+'/failure.png'}).catch(()=>{});process.exitCode=1;
 }finally{fs.writeFileSync(out+'/results.json',JSON.stringify(results,null,2));await browser?.close();}})();

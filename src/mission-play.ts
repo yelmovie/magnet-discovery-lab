@@ -17,7 +17,7 @@ import { aquarium, delivery } from './missions-remote';
 import { design, useDesign } from './missions-workshop';
 import { validTrial } from './trial-records';
 import { deliveryCourse, missionReady, prepareRingBench, ringCount, ringPlaced, ringTray } from './mission-model';
-import { bindInquiryPrompts } from './inquiry-prompts';
+import { bindInquiryPrompts, currentPrompt } from './inquiry-prompts';
 import { bindRunCourse, runCourseMarkup } from './run-course';
 import { runAvailable, runView } from './run-stage-rules';
 
@@ -99,7 +99,7 @@ export function missionView(n: number, a: Activity, s: Save, preview = false): V
     if(!compact&&inspected&&round===0)actions+=action('next','책 보관함도 살펴보기 →');
     }
   }
-  if(n===2&&(!quick||mailboxAssembled(a))){hits.push({id:'repair-magnet',p:p('repair-magnet',mailbox.looseMagnet),label:'넣고 뺄 수 있는 자석'},{id:'lid',p:p('lid',mailbox.handleOpen),label:'덮개 손잡이'});if(!quick&&(round===2||a.values.puzzleVersion===1&&round===0))hits.push({id:'repair-plate',p:p('repair-plate',pt(75,47)),label:'자리가 어긋난 철판'});actions=action('shake','흔들어 열리는지 보기',quick&&missionReady(n,a,s));if(!quick&&!compact&&a.values.with0&&a.values.without0&&round===0)actions=action('next','책 보관함도 고쳐 주기 →');if(a.values.with1&&a.values.without1&&round===1)actions=action('next','새 우편함의 철판도 맞춰 줘 →');}
+  if(n===2&&(!quick||mailboxAssembled(a))){hits.push({id:'repair-magnet',p:p('repair-magnet',mailbox.looseMagnet),label:'넣고 뺄 수 있는 자석'},{id:'lid',p:p('lid',mailbox.handleOpen),label:'덮개 손잡이'});if(!quick&&(round===2||a.values.puzzleVersion===1&&round===0))hits.push({id:'repair-plate',p:p('repair-plate',pt(75,47)),label:'자리가 어긋난 철판'});actions=action('shake','흔들어 열리는지 보기',quick&&missionReady(n,a,s)&&!currentPrompt(n,a,s)?.locked);if(!quick&&!compact&&a.values.with0&&a.values.without0&&round===0)actions=action('next','책 보관함도 고쳐 주기 →');if(a.values.with1&&a.values.without1&&round===1)actions=action('next','새 우편함의 철판도 맞춰 줘 →');}
   if(n===2&&round===2&&!a.values.diagnosis2)actions+=`<div class="mission-diagnosis">${action('fault-distance','철판 위치를 고칠래')}${action('fault-color','자석 색을 바꿀래')}</div>`;
   if(n===3){hits.push({id:'sweep-magnet',p:p('sweep-magnet',pt(20,39)),label:'수리 키트의 자석'});sortingSpecimens.forEach(m=>{if(!a.values[`sorted-${m.id}`])hits.push({id:`material-${m.index}`,p:p(`material-${m.index}`,m),label:`${m.name}. 자석 반응을 확인한 뒤 알맞은 분류함으로 옮기기`});});}
   if(n===4){

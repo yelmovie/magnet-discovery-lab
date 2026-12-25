@@ -39,10 +39,14 @@ describe('광장의 다섯 실험 정리 문제',()=>{
     expect(page.html).not.toContain('data-review-answer');expect(page.html).not.toContain('data-restoration="finish"');
     page.press('[data-review-next]');page.press('[data-review-page="2"]');
     expect(s.final.review?.page).toBe(0);expect(coreReady(s)).toBe(false);
-    // A wrong photo is only set aside: nothing is saved against the learner.
-    const wrong=finalClaims[0].cards.find(n=>n!==finalClaims[0].activity)!;
-    page.press(`[data-claim-card="${wrong}"]`);expect(s.final.review?.claims).toEqual([-1,-1,-1]);
-    expect(page.root.querySelector(`[data-claim-card="${wrong}"]`)!.disabled).toBe(true);page.dispose?.();
+    // A wrong photo is never saved against the learner. The other photos close until the picked one is looked at large.
+    const wrong=finalClaims[0].cards.find(n=>n!==finalClaims[0].activity)!,right=`[data-claim-card="${finalClaims[0].activity}"]`;
+    page.press(`[data-claim-card="${wrong}"]`);expect(s.final.review?.claims).toEqual([-1,-1,-1]);page.dispose?.();
+    page=mount(s);expect(page.root.querySelector(`[data-claim-card="${wrong}"]`)!.disabled).toBe(false);expect(page.root.querySelector(right)!.disabled).toBe(true);
+    page.press(right);expect(s.final.review?.claims).toEqual([-1,-1,-1]);
+    page.press(`[data-claim-card="${wrong}"]`);page.dispose?.();
+    page=mount(s);expect(page.html).not.toContain('data-claim-card=');page.press('[data-claim-zoom-close]');page.dispose?.();
+    page=mount(s);expect(page.root.querySelector(`[data-claim-card="${wrong}"]`)!.disabled).toBe(true);expect(page.root.querySelector(right)!.disabled).toBe(false);page.dispose?.();
     for(let index=0;index<finalClaims.length;index++){
       page=mount(s);expect(s.final.review?.page).toBe(index);expect(page.html).toContain(finalClaims[index].say);
       expect(page.html.match(/data-claim-card=/g)).toHaveLength(3);
@@ -58,6 +62,8 @@ describe('광장의 다섯 실험 정리 문제',()=>{
   });
   it('고르기 수는 예전 다섯 문제보다 적고, 고르는 카드는 모두 학생이 한 실험이다',()=>{
     expect(finalClaims.reduce((n,c)=>n+c.cards.length,0)).toBeLessThan(finalQuestions.reduce((n,q)=>n+q.choices.length,0));
+    // A learner who always taps the first photo is wrong on every claim.
+    expect(finalClaims.every(c=>(c.cards as readonly number[])[0]!==c.activity)).toBe(true);
     for(const c of finalClaims){expect(c.cards).toContain(c.activity);expect(new Set(c.cards).size).toBe(c.cards.length);expect(c.cards.every(n=>n>=1&&n<=8)).toBe(true);}
   });
   it('이미 풀던 옛 수첩은 남은 문제를 그대로 이어 간다',()=>{

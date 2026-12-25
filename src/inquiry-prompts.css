@@ -17,6 +17,8 @@
 }
 #app .thinking-option:active { transform: translateY(2px); box-shadow: 0 1px 0 #54857266; }
 #app .thinking-option:focus-visible { outline: 3px solid #c9531c; outline-offset: 2px; }
+/* 12-26: choices closed after a wrong pick stay opaque so the bench behind does not show through. */
+#app .thinking-option:disabled { opacity: 1; color: #6f817a; border-color: #b8c6bd; background: #f1efe4; box-shadow: none; cursor: default; }
 #app .thinking-note { margin: 0; color: #47665d; font-size: .92em; }
 #app .thinking-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0; }
 #app .thinking-pair > div { padding: 6px 7px; border-radius: 9px; background: #edf6e3; }
@@ -35,6 +37,10 @@
   #app .thinking-card { gap: 4px; padding: 6px 8px; font-size: 14px; }
   #app .thinking-card h2 { font-size: 15px; }
   #app .thinking-options { gap: 4px; }
+  /* The mailbox question card keeps its three choices and note between the header and the coach bar. */
+  #app .inquiry-prompt-host:has([data-prompt-kind=reason]) { top: 18%; bottom: 15%; }
+  body.quest-mode #app .quest-activity section[data-prompt-kind=reason] :is(.thinking-options) { gap: 4px; }
+  body.quest-mode #app .quest-activity section[data-prompt-kind=reason] :is(.thinking-option,.thinking-note) { font-size: 15px; line-height: 1.3; }
 }
 /* Below laptop width the card is narrow, so each result takes one row and the two rows still line up. */
 @media (max-width:1100px), (max-height:640px) {

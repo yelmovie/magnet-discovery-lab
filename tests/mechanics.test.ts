@@ -10,6 +10,8 @@ import { bindPlacement } from '../src/manipulation';
 import { glassStains } from '../src/aquarium-glass';
 import { padHints, reachHints, ringHints, sortHints } from '../src/mission-content';
 import { coaching } from '../src/coach';
+import { answerPrompt, currentPrompt, promptPending } from '../src/inquiry-prompts';
+import { discoveries } from '../src/inquiry-content';
 
 // Exercise the public manipulation events, including the animation clock, without
 // depending on canvas pixels. Visual layout is checked in the actual browser.
@@ -137,6 +139,28 @@ describe('분리된 부품부터 조립하는 우편함',()=>{
     expect(mailboxParts.every(part=>partInstalled(m.a,part))).toBe(true);
     expect(m.a.points.lid).toEqual(mailbox.handleClosed);
   });
+  it('빠른 우편함은 흔든 뒤 발견 물음을 묻고, 틀리면 다시 흔들어 봐야 다시 고를 수 있다',()=>{
+    const s=freshSave(),a=s.activities[2]=emptyActivity();
+    prepareQuickMailbox(a);Object.assign(a.values,assembledValues());
+    const m=mount(2,{}, {a,s});
+    m.place('lid',mailbox.handleOpen);m.place('repair-magnet',mailbox.socket);m.place('lid',mailbox.handleClosed);
+    expect(currentPrompt(2,m.a,m.s)).toBeNull();
+    m.click('shake');tick(1);
+    const prompt=currentPrompt(2,m.a,m.s)!,answer=String(discoveries[0].answer),wrong=prompt.choices!.find(choice=>choice.id!==answer)!.id;
+    expect(prompt).toMatchObject({kind:'reason',pending:true,locked:false,question:discoveries[0].question});
+    expect(prompt.choices![0].id).not.toBe(answer);
+    answerPrompt(2,m.a,m.s,wrong);
+    expect(currentPrompt(2,m.a,m.s)).toMatchObject({pending:true,locked:true});
+    expect(coaching(2,m.a,m.s).focus).toBe('shake');
+    answerPrompt(2,m.a,m.s,answer);expect(m.a.values.reflected).not.toBe(true);
+    m.click('shake');tick(1);
+    expect(currentPrompt(2,m.a,m.s)).toMatchObject({pending:true,locked:false});
+    answerPrompt(2,m.a,m.s,answer);
+    expect(m.a.values.reflected).toBe(true);expect(promptPending(2,m.a,m.s)).toBe(false);
+    // A mailbox finished before this question was added is not asked again.
+    const old=freshSave(),done=old.activities[2]=structuredClone(m.a);delete done.values.reflected;delete done.values.reflection;old.completed.push(1,2);
+    expect(currentPrompt(2,done,old)).toBeNull();
+  });
   it('빠른 우편함은 자석을 뺀 채로도 흔들어 볼 수 있고, 그 기록은 완료 조건이 아니다',()=>{
     const s=freshSave(),a=s.activities[2]=emptyActivity();
     prepareQuickMailbox(a);Object.assign(a.values,assembledValues());
@@ -247,7 +271,11 @@ describe('학생 조작으로 완성하는 탐구', () => {
   it('붙은 두 고리를 뒤집으면 시험 자리로 돌아오고 양쪽 면과 실제 이동을 기록한다',()=>{
     const m=mount(6);m.place('ring0',{x:68,y:71});m.place('ring1',{x:68,y:56});m.click('check');tick(1);
     expect(m.a.points.ring1.y).toBeCloseTo(71-17/7.2);
+    // After a wrong test the flip waits for one look at the rings in 3D.
     m.c.root.querySelector('[data-drag="ring1"]')!.dispatchEvent(new Event('dblclick'));
+    expect(m.a.points.ring1.y).toBeCloseTo(71-17/7.2);expect(m.c.root.querySelector('.mission-feedback')!.textContent).toContain('3D로 돌려 보기');
+    expect(coaching(6,m.a,m.s).focus).toBe('view3d');
+    m.click('view3d');m.c.root.querySelector('[data-drag="ring1"]')!.dispatchEvent(new Event('dblclick'));
     expect(m.a.points.ring1.y).toBe(56);m.click('check');tick(1);
     expect(m.a.trials!.find(t=>t.key==='float2')?.objects[1]).toMatchObject({y:53,topPole:'S',bottomPole:'N'});
     expect(m.a.trials!.find(t=>t.key==='rings-failed0')?.objects[1].y).toBeCloseTo(71-17/7.2);
@@ -298,7 +326,16 @@ describe('학생 조작으로 완성하는 탐구', () => {
     expect(m.a.values['tested-aluminum']).toBe(true); expect(m.a.values['sorted-aluminum']).not.toBe(true);
     m.place('material-2', { x: 86, y: 44 });
     expect(m.a.values['sorted-aluminum']).not.toBe(true); expect(m.a.points['material-2']).toEqual({ x: 66, y: 43 });
-    m.place('material-2', { x: 86, y: 70 }); expect(m.a.values['sorted-aluminum']).toBe(true);
+    // The wrong bin takes the test back: the right bin also waits until the magnet is brought near again.
+    expect(m.a.values['tested-aluminum']).toBeUndefined();
+    m.place('material-2', { x: 86, y: 70 }); expect(m.a.values['sorted-aluminum']).not.toBe(true);
+    m.place('sweep-magnet', { x: 66, y: 43 }); m.place('material-2', { x: 86, y: 70 }); expect(m.a.values['sorted-aluminum']).toBe(true);
+  });
+  it('자석이 수리함에 놓여 있어도 그 함에 넣은 알루미늄은 관찰이 아니라 틀린 분류로 되돌아온다',()=>{
+    const m=mount(3);m.place('sweep-magnet',{x:66,y:43});m.place('sweep-magnet',{x:86,y:44});
+    m.drag('material-2',{x:66,y:43},{x:86,y:44});
+    expect(m.a.values['sorted-aluminum']).not.toBe(true);expect(m.a.values['tested-aluminum']).toBeUndefined();
+    m.place('material-2',{x:86,y:70});expect(m.a.values['sorted-aluminum']).not.toBe(true);
   });
   it('오답 후 돌아온 재료에서 방향키를 누르면 현재 선반 위치부터 연속 이동한다',()=>{
     const m=mount(3);m.place('sweep-magnet',{x:66,y:43});m.place('material-2',{x:86,y:44});
@@ -549,7 +586,11 @@ describe('반복을 줄인 새 탐구 흐름', () => {
     m.place('stickerS',{x:target.x+5.5,y:target.y});
     expect(m.a.values.label0S).toBeUndefined();expect(m.a.values.solved0).toBeUndefined();
     expect(m.c.root.querySelector('.mission-feedback')!.textContent).toContain('같은 극끼리 밀어내');
-    m.place('stickerS',{x:target.x-5.5,y:target.y});m=reopen(5,m);
+    // The wrong end takes the observation back, so the next sticker waits for the reference magnet again.
+    expect(m.a.values.test0S).toBeUndefined();expect(m.a.points.probe).toEqual({x:29,y:54});
+    m.place('stickerS',{x:target.x-5.5,y:target.y});expect(m.a.values.label0S).toBeUndefined();
+    m.place('probe',{x:48,y:53});tick(1);target=m.a.points['unknown-magnet'];
+    m.place('stickerS',{x:target.x-5.5,y:target.y});expect(m.a.values.label0S).toBe(true);m=reopen(5,m);
     m.click('flip');tick(1);m.place('probe',{x:48,y:53});tick(1);
     expect(m.a.values.label0N).toBe(true);expect(m.a.values.label0S).toBe(true);
     expect(missionReady(5,m.a,m.s)).toBe(true);
@@ -901,6 +942,7 @@ describe('퍼즐 빗나감과 단계별 단서',()=>{
     const m=puzzle(3);
     m.place('sweep-magnet',{x:66,y:43});
     for(let miss=1;miss<=4;miss++){
+      if(miss>1)m.place('sweep-magnet',{x:66,y:43});
       m.place('material-2',{x:86,y:44});
       expect(m.a.values.puzzleMisses).toBe(miss);
       expect(m.a.values['sorted-aluminum']).not.toBe(true);
@@ -908,7 +950,7 @@ describe('퍼즐 빗나감과 단계별 단서',()=>{
       if(miss===2)expect(feedback(m)).toContain(sortHints[0]);
       if(miss>=3)expect(feedback(m)).toContain(sortHints[1]);
     }
-    m.place('material-2',{x:86,y:70});
+    m.place('sweep-magnet',{x:66,y:43});m.place('material-2',{x:86,y:70});
     expect(m.a.values['sorted-aluminum']).toBe(true);
     expect(m.a.values.puzzleMisses).toBe(4);
     expect(missionReady(3,m.a,m.s)).toBe(false);
@@ -938,7 +980,7 @@ describe('퍼즐 빗나감과 단계별 단서',()=>{
     placeRings();m.click('check');tick(1);
     expect(m.a.values.puzzleMisses).toBe(2);
     expect(feedback(m)).toContain(ringHints[0]);
-    m.c.root.querySelector('[data-drag="ring1"]')!.dispatchEvent(new Event('dblclick'));
+    m.click('view3d');m.c.root.querySelector('[data-drag="ring1"]')!.dispatchEvent(new Event('dblclick'));
     m.click('check');tick(1);
     expect(m.a.values.done0).toBe(true);
     expect(m.a.trials!.some(t=>t.key==='float2'&&t.outcome==='success')).toBe(true);

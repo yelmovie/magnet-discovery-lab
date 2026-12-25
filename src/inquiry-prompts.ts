@@ -4,13 +4,14 @@ import { mailboxAssembled } from './mailbox-assembly';
 import { missionReady } from './mission-model';
 import { playEffect } from './game-audio';
 import { predictionTag } from './prediction-tag';
+import { discoveries } from './inquiry-content';
 import './inquiry-prompts.css';
 
 type Choice = { id: string; label: string; art?: string };
 export type WatchCheck = { question: string; choices: string[]; answer: number; retry: string; finding: string };
 export type Prompt = {
-  kind: 'predict' | 'watch' | 'compare' | 'mine'; pending: boolean; question: string; action: string;
-  choices?: Choice[]; predicted?: string; observed?: string; message?: string; art?: string; matched?: boolean;
+  kind: 'predict' | 'watch' | 'compare' | 'mine' | 'reason'; pending: boolean; question: string; action: string;
+  choices?: Choice[]; predicted?: string; observed?: string; message?: string; art?: string; matched?: boolean; locked?: boolean;
 };
 
 // Picture choices are built from the bench's own art so they match what the learner is about to touch.
@@ -69,9 +70,21 @@ function comparePrompt(a: Activity): Prompt {
   return { kind: 'compare', pending: !answered, question: '처음 생각과 비교해 봐', action: '처음 예상과 실제 결과를 비교해 줘', predicted: label(predictions, a.values.predict), observed: mailboxResult, choices: answered ? undefined : comparisons, message };
 }
 
+// The quick mailbox asks the zone's discovery once the magnet shake held the lid. Its answer is shown second, not first.
+const reasonOrder = [1, 0, 2];
+function mailboxReason(a: Activity, s: Save): Prompt | null {
+  if (s.completed.includes(2) || !missionReady(2, a, s)) return null;
+  const d = discoveries[0];
+  if (a.values.reflected === true) return { kind: 'reason', pending: false, question: d.question, action: '', message: d.finding };
+  // A wrong pick stays until the lid is shaken again (missions-mailbox), so the choices wait for that look.
+  const locked = a.values.reflection !== undefined && a.values.reflection !== d.answer;
+  return { kind: 'reason', pending: true, locked, question: d.question, action: locked ? '「흔들어 열리는지 보기」를 한 번 더 눌러 봐' : '방금 흔들어 본 결과로 답을 골라 줘',
+    choices: reasonOrder.map(i => ({ id: String(i), label: d.choices[i] })), message: locked ? '덮개를 다시 흔들어 보고, 덮개 안쪽 자석과 몸체의 철판을 살펴본 뒤 골라 줘.' : undefined };
+}
+
 /** The one small choice this activity is waiting for, if any. Completion rules stay in mission-model. */
 export function currentPrompt(n: number, a: Activity, s: Save): Prompt | null {
-  if(n===2&&a.values.mailboxQuickRepair===true)return null;
+  if(n===2&&a.values.mailboxQuickRepair===true)return mailboxReason(a, s);
   const guess = forecast(n, a);
   if (guess) {
     const picked = guess.choices.find(choice => choice.id === a.values[guess.key]);
@@ -104,6 +117,11 @@ export function answerPrompt(n: number, a: Activity, s: Save, value: string): vo
   } else if (prompt.kind === 'predict') {
     a.values.predict = value;
     record(a, { key: 'inquiry-prediction', label: '실험 전 내 예상', result: label(predictions, value) });
+  } else if (prompt.kind === 'reason') {
+    const d = discoveries[0], selected = Number(value);
+    if (prompt.locked || !d.choices[selected]) return;
+    a.values.reflection = selected; recordReflection(a, d, selected);
+    if (selected === d.answer) { a.values.reflected = true; record(a, { key: 'inquiry-discovery', label: '실험으로 발견한 규칙', result: d.choices[selected] }); }
   } else if (prompt.kind === 'watch') {
     const check = watchChecks[n], choice = Number(value);
     if (a.values.watchFirst === undefined) {
@@ -132,7 +150,7 @@ export function recordReflection(a: Activity, d: { choices: string[]; answer: nu
 const esc = (text: string) => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 function promptMarkup(p: Prompt): string {
   if (p.kind === 'mine') return `<section class="thinking-card" data-prompt-kind="mine"><h2>${esc(p.question)}</h2><figure class="thinking-mine">${p.art ?? ''}<figcaption>${esc(p.predicted!)}</figcaption></figure>${p.message ? `<b class="prediction-tag" data-matched="${p.matched}">${esc(p.message)}</b>` : ''}</section>`;
-  const options = p.choices?.length ? `<div class="thinking-options" role="group" aria-label="${esc(p.question)}">${p.choices.map(choice => `<button type="button" class="thinking-option${choice.art ? ' has-picture' : ''}" data-prompt-choice="${choice.id}">${choice.art ?? ''}<span>${esc(choice.label)}</span></button>`).join('')}</div>` : '';
+  const options = p.choices?.length ? `<div class="thinking-options" role="group" aria-label="${esc(p.question)}">${p.choices.map(choice => `<button type="button" class="thinking-option${choice.art ? ' has-picture' : ''}" data-prompt-choice="${choice.id}"${p.locked ? ' disabled' : ''}>${choice.art ?? ''}<span>${esc(choice.label)}</span></button>`).join('')}</div>` : '';
   const pair = p.kind === 'compare' ? `<dl class="thinking-pair"><div><dt>처음 예상</dt><dd>${esc(p.predicted!)}</dd></div><div><dt>실제 결과</dt><dd>${esc(p.observed!)}</dd></div></dl>` : '';
   const note = p.message ? `<p class="thinking-note">${esc(p.message)}</p>` : '';
   // The learner answers before an automatic demonstration may close the lid.
@@ -154,9 +172,12 @@ export function bindInquiryPrompts(c: Context, n: number, redraw: () => void): (
     // Until the picture prediction is chosen, the magnets and the flip button do not respond.
     const locked = prompt?.kind === 'predict' && prompt.pending && (n === 4 || n === 5);
     c.root.querySelectorAll<HTMLElement>('.mission-board [data-drag], [data-mission*="flip"]').forEach(el => el.toggleAttribute('inert', locked));
+    // The mailbox question's wrong pick reopens the shake button, the look that opens the choices again.
+    const shake = c.root.querySelector<HTMLButtonElement>('[data-mission="shake"]');
+    if (shake && prompt?.kind === 'reason') shake.disabled = !prompt.locked;
     if (focusNext || appeared && prompt?.pending && document.activeElement === document.body) {
       focusNext = false;
-      const target = host.querySelector<HTMLElement>('button') ?? c.root.querySelector<HTMLElement>('[data-mission="close-lid"]:not(:disabled):not([hidden])') ?? shell.querySelector<HTMLElement>('[data-action="complete"]:not(:disabled)');
+      const target = host.querySelector<HTMLElement>('button:not(:disabled)') ?? (prompt?.locked ? shake : null) ?? c.root.querySelector<HTMLElement>('[data-mission="close-lid"]:not(:disabled):not([hidden])') ?? shell.querySelector<HTMLElement>('[data-action="complete"]:not(:disabled)');
       target?.focus({ preventScroll: true });
     }
   };

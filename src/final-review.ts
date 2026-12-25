@@ -52,7 +52,7 @@ export const finalClaims = [
     clue: finalQuestions[0].retry, why: finalQuestions[0].reason, discovery: finalQuestions[0].discovery },
   { activity: 3, tab: '재료 분류', say: '반짝이는 금속이면 뭐든 자석에 다 붙어!', cards: [8, 2, 3],
     clue: '여러 재료에 자석을 대 보고 나눈 기록을 찾아봐.', why: '알루미늄 포일은 반짝이는 금속인데도 자석에 붙지 않았어.', discovery: '반짝여도 철이 아닌 금속은 자석에 붙지 않아.' },
-  { activity: 5, tab: '두 극', say: '자석과 자석은 밀어내기만 해. 서로 당기는 일은 절대 없어!', cards: [5, 4, 3],
+  { activity: 5, tab: '두 극', say: '자석과 자석은 밀어내기만 해. 서로 당기는 일은 절대 없어!', cards: [4, 5, 3],
     clue: '자석 두 개의 끝을 마주 대 본 기록을 찾아봐.', why: finalQuestions[2].reason, discovery: finalQuestions[2].discovery },
 ] as const;
 

@@ -231,6 +231,8 @@ export function repair(v: Surface){
     playEffect('lid',v.s.settings);
     v.settle({lid:locked?mailbox.handleClosed:mailbox.handleOpen},()=>{
       rattle=0;setClosed(locked);
+      // Shaking again is the look that reopens the mailbox question after a wrong pick (inquiry-prompts).
+      if(quick&&v.a.values.reflected!==true)delete v.a.values.reflection;
       if(locked){
         v.mark(`with${i}`,quick?'자석을 끼운 우편함 흔들기':'자석을 넣고 같은 흔들림','자석이 철판을 당겨 덮개가 닫혀 있었어.');
         v.tell('흔들어도 닫혀 있어! 네가 끼운 자석이 철판을 붙잡았어.',true,'snap');

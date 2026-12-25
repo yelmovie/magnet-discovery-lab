@@ -146,14 +146,16 @@ function playInquiryView(n:number,a:Activity,s:Save,base:View,preview=false):Vie
   const phase=inquiryPhase(a);
   if(phase==='experiment')return {html:`<div class="inquiry-shell play-inquiry" data-phase="experiment"><div class="inquiry-workbench">${base.html}</div></div>`,bind:base.bind};
   const d=discoveryFor(n,a),complete=phase==='complete'&&inquiryReady(n,a);
+  // A wrong answer closes the choices until the concept replay or the bench has been looked at again.
+  const locked=reflectionLocked(n,a);
   const evidence=(a.trials||[]).slice(-1);
-  const feedback=complete?d.finding:a.values.reflectionFeedback;
-  const answers=d.choices.map((t,i)=>`<button type="button" class="inquiry-option ${a.values.reflection===i?'selected':''}" data-inquiry-group="reflection" data-value="${i}" aria-pressed="${a.values.reflection===i}" ${complete?'disabled':''}><b class="quiz-choice-number">${complete&&i===d.answer?'✓':i+1}</b><span>${t}</span></button>`).join('');
+  const feedback=complete?d.finding:locked?`${a.values.reflectionFeedback??''} 「▶ 개념 다시보기」를 보거나 「실험대로 돌아가 보기」로 다시 살펴본 뒤 골라 줘.`.trim():a.values.reflectionFeedback;
+  const answers=d.choices.map((t,i)=>`<button type="button" class="inquiry-option ${a.values.reflection===i?'selected':''}" data-inquiry-group="reflection" data-value="${i}" aria-pressed="${a.values.reflection===i}" ${complete||locked?'disabled':''}><b class="quiz-choice-number">${complete&&i===d.answer?'✓':i+1}</b><span>${t}</span></button>`).join('');
   return {html:`<div class="inquiry-shell play-inquiry" data-phase="${complete?'complete':'explain'}"><div class="inquiry-card play-discovery"><header class="quiz-question"><strong>문제</strong><h2 id="discovery-question">${d.question}</h2></header>${replayStrip(n,s)}<p class="quiz-answer-label" id="quiz-task">${complete?'✓ 발견 정리 완료':'아래에서 답 하나를 골라 줘'}</p><div class="inquiry-options play-discovery-options" role="group" aria-labelledby="discovery-question quiz-task">${answers}</div>${feedback?`<p class="inquiry-feedback ${complete?'success':''}" role="status">${complete?emphasizeScience(String(feedback)):escape(feedback)}</p>`:''}<div class="quiz-tools"><details class="inquiry-evidence"><summary>내 실험 기록 펼치기</summary>${evidence.length?`<div class="trial-grid">${evidence.map(trialPicture).join('')}</div>`:''}<ul>${a.records.filter(r=>!r.key.startsWith('inquiry')).slice(-2).map(r=>`<li>${escape(r.label)}: ${escape(readableRecord(r.result))}</li>`).join('')}</ul></details>${complete?'':`<button class="quest-text-button" data-inquiry="revisit">실험대로 돌아가 보기</button>`}</div></div></div>`,bind(c){
     const controller=new AbortController(),opts={signal:controller.signal};
     const refresh=()=>{c.touch();c.refresh();};
     c.root.querySelectorAll<HTMLButtonElement>('[data-inquiry-group="reflection"]').forEach(b=>b.addEventListener('click',()=>{
-      if(!(preview||missionReady(n,a,s))||inquiryPhase(a)!=='explain')return;
+      if(!(preview||missionReady(n,a,s))||inquiryPhase(a)!=='explain'||locked)return;
       const selected=Number(b.dataset.value);
       a.values.reflection=selected;recordReflection(a,d,selected);
       if(selected===d.answer){
@@ -165,8 +167,11 @@ function playInquiryView(n:number,a:Activity,s:Save,base:View,preview=false):Vie
       refresh();
     },opts));
     c.root.querySelector('[data-inquiry="revisit"]')?.addEventListener('click',()=>{a.values.inquiryPhase='experiment';refresh();},opts);
+    // The replay opens over this card; the choices are ready again when it closes.
+    c.root.querySelector('.play-discovery [data-concept]')?.addEventListener('click',()=>{if(locked){delete a.values.reflection;refresh();}},opts);
     return ()=>controller.abort();
   }};
 }
+export const reflectionLocked=(n:number,a:Activity)=>a.values.inquiryVersion===2&&inquiryPhase(a)==='explain'&&a.values.reflected!==true&&a.values.reflection!==undefined&&a.values.reflection!==discoveryFor(n,a).answer;
 function invalidateField(a:Activity){const round=Number(a.values.fieldRound||0);a.values[`field-${round}`]=false;a.values.fieldObserved=false;a.values.fieldFeedback='조건이 바뀌었어. 새 배치로 다시 시험해 줘.';}
 function finishField(a:Activity,round:number,message:string){a.values[`field-${round}`]=true;a.values.fieldFeedback=message;record(a,{key:`inquiry-field-${round}`,label:`새 상황 적용 ${round+1}`,result:message});}

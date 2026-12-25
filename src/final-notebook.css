@@ -139,3 +139,13 @@ body.quest-mode #app:has(.final-review) { min-width: 0; height: 100dvh; }
   #app .final-claim-card img { height: 64px; }
   #app .final-claim-card figcaption { font-size: 18px; }
 }
+
+/* 12-26: after a wrong photo, only that photo stays open until it is looked at large. */
+#app .final-claim-card.is-look { border-color: #c69c4d; background: #fff2d5; box-shadow: 0 0 0 4px #f0c66a80, 0 3px 0 #c69c4d; }
+#app .final-claim-look { display: block; margin-top: 4px; color: #8a5a12; font: 800 15px/1.2 var(--font-body); }
+#app .final-claim-zoom { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px; border: 2px solid #c69c4d; border-radius: 12px; background: #fffef7; }
+#app .final-claim-zoom figure { margin: 0; text-align: center; }
+#app .final-claim-zoom img { display: block; width: 100%; height: clamp(120px, 24dvh, 210px); object-fit: contain; background: #faf6e9; border-radius: 8px; }
+#app .final-claim-zoom figcaption { margin-top: 6px; font: 700 18px/1.25 var(--font-body); }
+#app .final-claim-zoom .btn { min-height: 48px; padding: 9px 16px; font-size: 17px; }
+@media (max-height: 500px) { #app .final-claim-zoom img { height: 96px; } }
