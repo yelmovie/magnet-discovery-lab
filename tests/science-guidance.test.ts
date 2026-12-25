@@ -39,6 +39,15 @@ describe('실제로 한 활동과 과학 안내의 연결', () => {
     expect(reviewQuestion(s, 1).tab).toBe('철 열쇠');
     expect(reviewQuestion(s, 1).answer).toBe(finalQuestions[1].answer);
   });
+  it('우편함 수첩 문장은 저장된 흔들기만 말한다', () => {
+    const s = freshSave(), a = s.activities[2] = emptyActivity();
+    a.values = { mailboxQuickRepair: true, with0: true };
+    expect(reviewQuestion(s, 0).note).toBe('자석을 끼웠더니 흔들어도 덮개가 닫혀 있었어.');
+    a.values.without0 = true;
+    expect(reviewQuestion(s, 0).note).toBe(finalQuestions[0].note);
+    delete a.values.mailboxQuickRepair;delete a.values.without0;
+    expect(reviewQuestion(s, 0).note).toBe(finalQuestions[0].note);
+  });
   it('새 공방은 설계·발표로 안내하고 이전 장치 시험은 보존한다', () => {
     const a = emptyActivity();
     expect(missionGuide(10, a)).toContain('사용 시험');

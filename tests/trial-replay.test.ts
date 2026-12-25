@@ -27,6 +27,13 @@ function replayHarness(trials:Trial[],motion=true,reduced=false){
   return {el,buttons,close,tick,frames};
 }
 describe('실험 다시보기의 과학 근거',()=>{
+  it('자석 없이 흔든 우편함은 붙잡는 표시 없이 덮개가 열린다',()=>{
+    const t:Trial={...trial(),activity:2,key:'nomagnet0',conditions:{label:'자석 없이 흔들기'},outcome:'덮개가 열렸어',template:'box'};
+    const scene=mailboxReplayScene(t)!;
+    expect(scene.beforeCaption).toContain('자석을 끼우지 않고');
+    expect(scene.frame(1).caption).toContain('열렸어');
+    expect(scene.frame(1).art).not.toContain('data-latch-cue="latched"');
+  });
   it('조립한 우편함은 분리된 여섯 부품에서 닫힌 전체 장치까지 보여 준다',()=>{
     const t:Trial={...trial(),activity:2,key:'repair0',conditions:{quick:true,assembled:true},outcome:'success',template:'box'};
     const scene=mailboxReplayScene(t)!;

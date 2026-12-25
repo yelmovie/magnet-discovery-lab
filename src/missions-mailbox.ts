@@ -225,7 +225,6 @@ export function repair(v: Surface){
   v.button('shake',()=>{
     if(v.animating)return;
     if(!closed)return v.tell('먼저 덮개 손잡이를 아래로 내려 닫아 줘.');
-    if(quick&&!installed())return v.tell('손잡이를 올리고, 덮개 안쪽 홈에 자석을 끼워 줘.');
     const locked=installed()&&plateAligned();
     playEffect('lid',v.s.settings);
     v.settle({lid:locked?mailbox.handleClosed:mailbox.handleOpen},()=>{
@@ -236,6 +235,10 @@ export function repair(v: Surface){
       }else if(puzzle&&installed()){
         v.mark('faultObserved0','자석을 넣고 같은 흔들림','자석을 넣어도 멀리 있는 철판을 붙잡지 못해 덮개가 열렸어.');
         v.miss('자석을 넣었는데도 덮개가 열렸어! 철판이 자석과 멀리 떨어져 있어.',latchHints);
+      }else if(quick){
+        // Optional: the empty-socket shake stays as its own record beside the magnet one; it never gates the repair.
+        v.mark('without0','자석 없이 흔들기','덮개가 덜컹 열렸어.');v.proof('nomagnet0','자석 없이 흔들기','덮개가 열렸어');
+        v.tell('덮개가 덜컹 열렸어! 이번엔 손잡이를 올리고 홈에 자석을 끼워 봐.');
       }else{
         v.mark(`without${i}`,i===2?'새 우편함의 배치 검사':'자석 없이 같은 흔들림','덮개가 다시 열렸어.');
         if(i===2&&installed())v.mark('faultObserved2','고장 증거','자석을 넣어도 멀리 있는 철판을 붙잡지 못했어.');

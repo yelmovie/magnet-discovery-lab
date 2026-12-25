@@ -18,6 +18,14 @@ function separatedParts(trial:Trial) {
 
 /** Successful mailbox records explain the apparatus, with no inferred extra experiment. */
 export function mailboxReplayScene(trial:Trial) {
+  if(trial.activity===2&&trial.key==='nomagnet0'){
+    const before=mailboxReplayArt(0,false),beforeCaption='자석을 끼우지 않고 덮개를 닫았어.',resultCaption='흔들자 덮개가 덜컹 열렸어!';
+    const frame=(value:number)=>{
+      const shaking=value>.2&&value<.5,offset=shaking?Math.sin((value-.2)*Math.PI*45)*3:0,opening=Math.max(0,Math.min(1,(value-.45)/.35));
+      return {art:value===0?before:`<g transform="translate(${offset} 0)">${mailboxReplayArt(65*opening,false)}</g>`,caption:value===1?resultCaption:shaking?'상자를 살짝 흔들었어.':value===0?beforeCaption:'자석이 없으니 덮개를 붙잡지 못했어.'};
+    };
+    return {before,beforeCaption,resultCaption,frame};
+  }
   const repair=trial.activity===2&&/^repair\d+$/.test(trial.key);
   const latch=trial.activity===1&&/^latch\d+$/.test(trial.key);
   if(trial.outcome!=='success'||(!repair&&!latch)||!trial.initialObjects.length||!trial.objects.length)return;

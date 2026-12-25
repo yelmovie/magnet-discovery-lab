@@ -56,6 +56,10 @@ const workshopQuestion = {
 } as const;
 
 export function reviewQuestion(s: Save, index: number) {
+  const mailbox = s.evidence.find(e => e.stage === 0)?.activities[1] ?? s.activities[2];
+  // The note says only what this save shows: the shake without a magnet is optional on the short course.
+  if (index === 0 && mailbox?.values.mailboxQuickRepair === true && mailbox.values.without0 !== true)
+    return { ...finalQuestions[0], note: '자석을 끼웠더니 흔들어도 덮개가 닫혀 있었어.' };
   const distanceActivity = s.evidence.find(e => e.stage === 1)?.activities[1] ?? s.activities[4];
   if(index===1&&distanceActivity?.values.liveKeyRescue===true)return {
     ...finalQuestions[1],tab:'철 열쇠',note:'자석을 가까이 가져가 틈 속 철 열쇠를 꺼냈어.',

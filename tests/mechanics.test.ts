@@ -136,6 +136,18 @@ describe('분리된 부품부터 조립하는 우편함',()=>{
     expect(mailboxParts.every(part=>partInstalled(m.a,part))).toBe(true);
     expect(m.a.points.lid).toEqual(mailbox.handleClosed);
   });
+  it('빠른 우편함은 자석을 뺀 채로도 흔들어 볼 수 있고, 그 기록은 완료 조건이 아니다',()=>{
+    const s=freshSave(),a=s.activities[2]=emptyActivity();
+    prepareQuickMailbox(a);Object.assign(a.values,assembledValues());
+    const m=mount(2,{}, {a,s});
+    m.place('repair-magnet',mailbox.looseMagnet);m.place('lid',mailbox.handleClosed);m.click('shake');tick(1);
+    expect(m.a.values.without0).toBe(true);
+    expect(m.a.trials?.find(t=>t.key==='nomagnet0')?.outcome).toBe('덮개가 열렸어');
+    expect(m.a.points.lid).toEqual(mailbox.handleOpen);
+    expect(missionReady(2,m.a,m.s)).toBe(false);
+    m.place('repair-magnet',mailbox.socket);m.place('lid',mailbox.handleClosed);m.click('shake');tick(1);
+    expect(missionReady(2,m.a,m.s)).toBe(true);
+  });
   it('처음에는 여섯 부품만 조작할 수 있고 기다려도 조립이나 관찰이 완료되지 않는다',()=>{
     const m=mount(1,{paceVersion:1,mechanicsVersion:1});
     expect(m.c.root.querySelector('[data-drag="lid"]')).toBeNull();
