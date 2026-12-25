@@ -230,6 +230,17 @@ export function mountExpedition(root:HTMLElement, options:{save:Save;admin:boole
   tone:(kind,hits)=>playEffect(({swing:'encounter-swing',hit:hits===2?'encounter-two':'encounter-one',finish:'encounter-finish',exit:'encounter-exit',
     contact:'encounter-contact',appear:'encounter-appear',victory:'encounter-victory'} as const)[kind],options.save.settings),
   speaking:voiceLineSpeaking,actors:[player,npc]});
+  const signs=[...root.querySelectorAll<HTMLElement>('[data-place]')];
+  // A sign under a top button (home·back on the left, cards·sound·settings on the right) stays just below it while its building's door
+  // (11% below the sign's anchor) is on screen, then leaves with the building. Signs between the two groups stay where they are.
+  const clearButtons=()=>{
+    const vt=viewport.getBoundingClientRect().top,w=world.getBoundingClientRect();
+    const buttons=[...root.ownerDocument.querySelectorAll<HTMLElement>('.quest-hud button')].map(b=>b.getBoundingClientRect()).filter(r=>r.height);
+    // The lift is kept in the sign's own pixels; k turns it into screen pixels at the current zoom.
+    for(const b of signs){const r=b.getBoundingClientRect();if(!r.height||!b.offsetHeight)continue;const k=r.height/b.offsetHeight,was=Number(b.dataset.lift||0)*k,top=r.top-was,door=w.top+(parseFloat(b.style.top)+11)/100*w.height;
+      const below=Math.max(0,...buttons.filter(h=>h.left<r.right&&r.left<h.right).map(h=>h.bottom+8)),lift=below?Math.max(0,below+Math.min(0,door-vt)-top):0;
+      if(Math.abs(lift-was)<.5)continue;b.dataset.lift=String(lift/k);b.style.transform=lift?`translateY(${lift/k}px)`:'';}
+  };
   const draw=(now=performance.now())=>{
     if(!viewWidth||!viewHeight)return;
     const shortLandscape=viewWidth>viewHeight&&viewHeight<=559;
@@ -243,8 +254,10 @@ export function mountExpedition(root:HTMLElement, options:{save:Save;admin:boole
     const ty=overview?top+(available-hh)/2:Math.max(viewHeight-hh,Math.min(0,free?cam.y:viewHeight/2-focus.y/100*hh));
     displayed={x:tx,y:ty};if(free)cam={...displayed};
     const transform=`translate(${tx}px,${ty}px) scale(${scale})`;
-    if(transform!==lastTransform){world.style.transform=transform;lastTransform=transform;}
+    const moved=transform!==lastTransform;
+    if(moved){world.style.transform=transform;lastTransform=transform;}
     if(scale!==lastScale){world.style.setProperty('--map-scale',String(scale));lastScale=scale;}
+    if(moved)clearButtons();
     const follower=trailPoint(trail,npcGap);drawWalker(walkers[0],p);drawWalker(walkers[1],follower);
     player.style.zIndex=p.y>=follower.y?'7':'6';npc.style.zIndex=p.y>=follower.y?'6':'7';
     encounters?.update({hero:toWorld(p),ally:toWorld(follower),now,scale,project:({x,y})=>({x:tx+x*scale,y:ty+y*scale})});
