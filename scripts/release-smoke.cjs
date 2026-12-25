@@ -41,6 +41,7 @@ async function keyRescueResume(page){
   await seed(page,fixture(1));await resume();
   const crisis=page.locator('[data-mission="crisis-go"]');
   if(await crisis.count())await crisis.click();
+  await page.locator('[data-prompt-choice="before"]').click();
   const magnet=page.locator('[data-drag="distance-magnet"]');
   for(const x of [48,39]){
     await magnet.evaluate((el,x)=>el.dispatchEvent(new CustomEvent('piece-place',{detail:{x,y:55}})),x);

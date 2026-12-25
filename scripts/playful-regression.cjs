@@ -114,7 +114,11 @@ async function experiments(n) {
   if(n===4){
     // Since 2026-11-14 a new activity 4 is the live key rescue: bring the magnet to the gap, then pull the key out.
     // Reloading right after the rescue is checked by scripts/release-smoke.cjs.
+    // Since 2026-12-25 the magnet stays still until one of the two prediction pictures is picked; either pick goes on.
+    await put('distance-magnet',48,55);await wait(400);assert.equal((await save()).activities[4].values.keyAttached,undefined,'the magnet waits for a prediction');
+    await page.locator('[data-prompt-choice="touch"]').click();
     await put('distance-magnet',48,55);await page.waitForFunction(()=>window.__lab.save.activities[4].values.keyAttached===true);
+    assert.equal(await page.locator('.prediction-tag').textContent(),'예상과 달라','the tag compares the pick with what happened');
     await put('distance-magnet',39,55);await page.waitForFunction(()=>window.__lab.save.activities[4].values.keyRescued===true);
     check('live key rescue pulls the iron key out of the gap');
   }
@@ -134,7 +138,7 @@ async function experiments(n) {
     await mission('flip');await idle();await put('probe',48,53);
     await page.waitForFunction(()=>window.__lab.save.activities[5].values.doorOpen===true);await idle();
     assert.equal(await page.locator('[data-action="complete"]').isEnabled(),false);
-    await mission('door-next');await mission('flip');await idle();await put('probe',48,53);await idle();
+    await mission('door-next');await page.locator('[data-prompt-choice="other"]').click();await mission('flip');await idle();await put('probe',48,53);await idle();
     assert.equal((await save()).activities[5].values.doorPullOpen,true);
   }
   if(n===6){for(let i=0;i<2;i++)await put('ring'+i,50,71-i*15);await mission('check');await wait(750);assert.equal(await page.locator('[data-action="complete"]').isEnabled(),false);await page.locator('.ring-flip').nth(1).click();await mission('check');await wait(750);await mission('next');await page.locator('.ring-flip').nth(1).click();await mission('check');await wait(750);}

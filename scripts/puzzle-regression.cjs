@@ -94,7 +94,7 @@ async function door(viewport) {
   assert.equal(a.values.doorOpen, true);
   assert.equal(await page.locator('.mission-board > .puzzle-stars').count(), 0);
   assert.equal(await page.locator('[data-action="complete"]').isEnabled(), false);
-  await mission('door-next');await mission('flip');await idle();await drag('probe',48,53);await page.waitForTimeout(800);
+  await mission('door-next');await page.locator('[data-prompt-choice="other"]').click();await mission('flip');await idle();await drag('probe',48,53);await page.waitForTimeout(800);
   assert.equal((await saved()).activities[5].values.doorPullOpen,true);
   assert.equal(await page.locator('[data-action="complete"]').isEnabled(), true);
   assert.equal(await page.locator('.mission-board > .puzzle-stars').count(),0);
@@ -159,6 +159,7 @@ async function mechanisms(viewport){
   let context=await start(4,viewport);
   // Live key rescue: bring the magnet to the key until it snaps on, then pull both out to the left.
   // The rail stops the magnet at the pickup point (48), so aiming past it lands exactly there.
+  await page.locator('[data-prompt-choice="before"]').click();
   await drag('distance-magnet',52,55);await page.waitForTimeout(800);
   assert.equal((await saved()).activities[4].values.keyAttached,true);
   await drag('distance-magnet',40,55);await page.waitForTimeout(800);
