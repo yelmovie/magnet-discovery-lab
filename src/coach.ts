@@ -7,6 +7,7 @@ import { magnetInstalled, mailbox } from './mailbox';
 import { nextMailboxPart, mailboxParts, partKey, partInstalled } from './mailbox-assembly';
 import { currentPrompt } from './inquiry-prompts';
 import { ringLook } from './missions-poles';
+import { lastMaterial } from './missions-force';
 import { reflectionLocked } from './inquiry';
 
 /** The generated repair companion uses the same existing hint control. */
@@ -83,8 +84,12 @@ export function coaching(n: number, a: Activity, s: Save): Coaching {
       action='자석을 물건에 가까이 대고, 반응에 따라 여섯 물건을 나눠 담아 줘';focus='sweep-magnet';
       {
         const pending=sortingSpecimens.filter(m=>f(`tested-${m.id}`)&&!f(`sorted-${m.id}`));
-        const awaiting=pending.find(m=>!m.magnetic)||pending[0];
-        if(awaiting){
+        const last=sortingSpecimens.find(m=>m.id===lastMaterial.get(a)&&!f(`sorted-${m.id}`));
+        const awaiting=(last&&pending.includes(last)?last:undefined)||pending.find(m=>!m.magnetic)||pending[0];
+        if(last&&!f(`tested-${last.id}`)){
+          // A wrong bin sent it back untested: same sentence for every material, and the magnet is what to move.
+          action=`${last.name}에 자석을 다시 가까이 대 보고, 따라오는지 본 뒤 옮겨 줘.`;focus='sweep-magnet';
+        }else if(awaiting){
           // One sentence and one focus for every material, so the hint never tells which ones stick.
           action=`${awaiting.name}의 반응을 다시 보고, 두 분류함의 기준과 비교해 골라 줘. 자석으로 끌거나 손으로 집어 옮겨 봐.`;
           focus=`material-${awaiting.index}`;

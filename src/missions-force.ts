@@ -9,6 +9,9 @@ import { handRelease, afterHandRelease } from './experiment-hand';
 import { Surface, W, H, pt, paperStart, clamp } from './mission-surface';
 import './key-rescue.css';
 
+/** The material last tested or sent back from a wrong bin (memory only), so the coach glows what the feedback names. */
+export const lastMaterial=new WeakMap<object,string>();
+
 export function salvage(v: Surface){
   const magnet=v.p('sweep-magnet',pt(20,39)),bins=materialBins;
   const carried=()=>sortingSpecimens.filter(m=>m.magnetic&&!v.has(`sorted-${m.id}`)&&v.a.values[`carry-${m.id}`]);
@@ -25,6 +28,7 @@ export function salvage(v: Surface){
   for(const m of sortingSpecimens)if(v.has(`sorted-${m.id}`))v.set(`material-${m.index}`,sortedMaterialPosition(m));
   const observe=(m:typeof sortingSpecimens[number])=>{
     if(v.has(`tested-${m.id}`))return;
+    lastMaterial.set(v.a,m.id);
     v.mark(`tested-${m.id}`,m.name,m.magnetic?'자석 가까이에서 붙었어.':'가까이 대도 따라오지 않았어.');
     v.tell(m.magnetic?'자석에 붙었어! 자석으로 오른쪽 위 수리함까지 옮겨 줘.':`${m.name}: 자석에 붙지 않았어. 손으로 잡아 오른쪽 아래 분류함에 넣어 줘.`);
   };
@@ -33,7 +37,7 @@ export function salvage(v: Surface){
     if(bin<0)return false;
     if(!v.has(`tested-${m.id}`)){v.set(`material-${i}`,pt(m.x,m.y));v.tell(`${m.name}: 분류하기 전에 자석을 물건에 가까이 대거나, 물건을 자석 가까이 가져가 봐.`);return false;}
     // A wrong bin takes the test back: the piece waits for the magnet again before it can be sorted.
-    if((bin===0)!==m.magnetic){v.set(`material-${i}`,pt(m.x,m.y));delete v.a.values[`tested-${m.id}`];delete v.a.values[`carry-${m.id}`];v.c.touch();const wrong=m.id==='aluminum'?'알루미늄도 금속이지만 이번 자석에는 붙지 않았어. 자석을 다시 가까이 대 보고 옮겨 줘.':`${m.name}에 자석을 다시 가까이 대 보고, 따라오는지 본 뒤 옮겨 줘.`;if(v.a.values.puzzleVersion===1)v.miss(wrong,sortHints);else{v.tell(wrong);playEffect('error',v.s.settings);}return false;}
+    if((bin===0)!==m.magnetic){lastMaterial.set(v.a,m.id);v.set(`material-${i}`,pt(m.x,m.y));delete v.a.values[`tested-${m.id}`];delete v.a.values[`carry-${m.id}`];v.c.touch();const wrong=m.id==='aluminum'?'알루미늄도 금속이지만 이번 자석에는 붙지 않았어. 자석을 다시 가까이 대 보고 옮겨 줘.':`${m.name}에 자석을 다시 가까이 대 보고, 따라오는지 본 뒤 옮겨 줘.`;if(v.a.values.puzzleVersion===1)v.miss(wrong,sortHints);else{v.tell(wrong);playEffect('error',v.s.settings);}return false;}
     v.mark(`sorted-${m.id}`,`${m.name} 분류`,bin===0?'붙는 재료로 분류했어.':'붙지 않는 재료로 분류했어.');
     if(m.magnetic&&byMagnet)v.mark(`delivered-${m.id}`,`${m.name} 운반`,'자석에 붙은 철 부품을 수리함으로 옮겼어.');
     delete v.a.values[`carry-${m.id}`];

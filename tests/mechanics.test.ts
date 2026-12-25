@@ -337,6 +337,14 @@ describe('학생 조작으로 완성하는 탐구', () => {
     expect(m.a.values['sorted-aluminum']).not.toBe(true);expect(m.a.values['tested-aluminum']).toBeUndefined();
     m.place('material-2',{x:86,y:70});expect(m.a.values['sorted-aluminum']).not.toBe(true);
   });
+  it('틀린 함에서 돌아온 재료는 다른 재료가 검사돼 있어도 안내 글과 빛나는 곳이 그 재료와 자석을 가리킨다',()=>{
+    const m=mount(3);
+    m.place('sweep-magnet',{x:36,y:66});expect(m.a.values['tested-wood']).toBe(true);
+    m.place('sweep-magnet',{x:52,y:66});expect(m.a.values['tested-plastic']).toBe(true);
+    expect(coaching(3,m.a,m.s)).toMatchObject({focus:'material-4'});
+    m.place('material-4',{x:86,y:44});expect(m.a.values['tested-plastic']).toBeUndefined();
+    expect(coaching(3,m.a,m.s)).toMatchObject({action:'플라스틱 조각에 자석을 다시 가까이 대 보고, 따라오는지 본 뒤 옮겨 줘.',focus:'sweep-magnet'});
+  });
   it('오답 후 돌아온 재료에서 방향키를 누르면 현재 선반 위치부터 연속 이동한다',()=>{
     const m=mount(3);m.place('sweep-magnet',{x:66,y:43});m.place('material-2',{x:86,y:44});
     m.key('material-2','ArrowRight');expect(m.a.points['material-2']).toEqual({x:70,y:43});
