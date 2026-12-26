@@ -439,6 +439,23 @@ describe('학생 조작으로 완성하는 탐구', () => {
     down();(type==='visibilitychange'?document:type.startsWith('pointer')||type==='lostpointercapture'?root:window).dispatchEvent(new Event(type));up();expect(placed).toBe(0);
     down();up();expect(placed).toBe(1);
   });
+  it('손바닥이 먼저 닿아 있어도 다른 손가락으로 물체를 끝까지 끌고, 나중 손가락은 끌기를 끊거나 옮기지 않는다',()=>{
+    const m=mount(5),el=m.c.root.querySelector('[data-drag="probe"]') as unknown as ElementStub;
+    const ev=(type:string,id:number,p:Point)=>el.dispatchEvent(new PointerEvent(type,{clientX:p.x*12.8,clientY:p.y*7.2,pointerId:id,isPrimary:false,button:0}));
+    ev('pointerdown',8,{x:29,y:54});ev('pointermove',8,{x:40,y:53});expect(el.hasPointerCapture(8)).toBe(true);
+    ev('pointerdown',9,{x:60,y:60});ev('pointermove',9,{x:70,y:70});ev('pointerup',9,{x:70,y:70});expect(el.hasPointerCapture(8)).toBe(true);
+    ev('pointermove',8,{x:48,y:53});ev('pointerup',8,{x:48,y:53});
+    expect(m.a.points.probe).toEqual({x:48,y:53});expect(el.hasPointerCapture(8)).toBe(false);
+  });
+  it('보드에 손바닥을 댄 채 다른 손가락으로 누른 곳에 고른 물체가 놓이고, 손바닥을 떼도 다시 놓이지 않는다',()=>{
+    const root=new ElementStub(),piece=new ElementStub(),board=new ElementStub();let selecting=true;const placed:number[]=[];
+    root.closest=selector=>selector==='[data-drag]'&&selecting?piece:selector==='.play-board'?board:null;
+    Object.assign(piece,{getAttribute:()=> '시험 물체. 이동'});piece.addEventListener('piece-place',e=>placed.push((e as CustomEvent<Point>).detail.x));
+    cleanups.push(bindPlacement(root as unknown as HTMLElement));root.dispatchEvent(new Event('piece-select'));selecting=false;
+    const ev=(type:string,id:number,x:number,isPrimary:boolean)=>root.dispatchEvent(new PointerEvent(type,{clientX:x,clientY:360,pointerId:id,isPrimary,button:0}));
+    ev('pointerdown',1,1200,true);ev('pointerdown',2,640,false);ev('pointerup',2,640,false);ev('pointerup',1,1200,true);
+    expect(placed).toEqual([50]);
+  });
   it('배달에는 추가 점검이나 스티커가 없고 실제 운반 없이 완료되지 않는다', () => {
     const m = mount(8, { car: 73,mechanicsVersion:1 });
     for(const id of ['checkpoint','next','tool','safe'])expect(m.c.root.querySelector(`[data-mission="${id}"]`)).toBeNull();

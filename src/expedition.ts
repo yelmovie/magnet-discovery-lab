@@ -335,6 +335,11 @@ export function mountExpedition(root:HTMLElement, options:{save:Save;admin:boole
     press:d=>{held.delete('pad');pressDirection('pad',{x:d==='left'?-1:d==='right'?1:0,y:d==='up'?-1:d==='down'?1:0});},release:()=>{held.delete('pad');readDirection();},
     tap:d=>{resumeFollow();cancelRoute();p=walkRoad(p,{x:d==='left'?-1:d==='right'?1:0,y:d==='up'?-1:d==='down'?1:0},1.2);}
   });
+  // A second finger (the other hand holding an arrow) gets no click from the browser, so its short tap presses the big button here.
+  let nextTap:{id:number;x:number;y:number}|null=null;
+  nextButton?.addEventListener('pointerdown',e=>{nextTap=!e.isPrimary&&e.pointerType==='touch'&&e.button===0?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;},{signal});
+  nextButton?.addEventListener('pointerup',e=>{const t=nextTap;nextTap=null;if(t?.id===e.pointerId&&Math.hypot(e.clientX-t.x,e.clientY-t.y)<18&&!nextButton.disabled)nextButton.click();},{signal});
+  nextButton?.addEventListener('pointercancel',()=>{nextTap=null;},{signal});
   const keyDirs:Record<string,Point>={ArrowUp:{x:0,y:-1},KeyW:{x:0,y:-1},ArrowDown:{x:0,y:1},KeyS:{x:0,y:1},ArrowLeft:{x:-1,y:0},KeyA:{x:-1,y:0},ArrowRight:{x:1,y:0},KeyD:{x:1,y:0}};
   window.addEventListener('keydown',e=>{if(paused||!keyDirs[e.code]||e.ctrlKey||e.metaKey||e.altKey||(e.target instanceof HTMLElement&&(e.target.isContentEditable||e.target.closest('dialog,[role="dialog"],input,textarea,select'))))return;e.preventDefault();if(!e.repeat)pressDirection(e.code,keyDirs[e.code]);},{signal});
   window.addEventListener('keyup',e=>{if(held.delete(e.code))readDirection();},{signal});window.addEventListener('blur',releaseDirections,{signal});
@@ -345,7 +350,7 @@ export function mountExpedition(root:HTMLElement, options:{save:Save;admin:boole
       cam={x:end.x-point.x*s,y:end.y-point.y*s};draw();}
   });
   viewport.addEventListener('pointerdown',e=>{if(paused||drag||!e.isPrimary||e.button!==0)return;swallowClick=false;if(overview)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,camX:displayed.x,camY:displayed.y,moved:false};},{signal});
-  viewport.addEventListener('pointermove',e=>{if(paused||!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<8)return;if(!drag.moved){drag.moved=true;cancelRoute();releaseDirections();viewport.setPointerCapture(e.pointerId);viewport.classList.add('is-dragging');setFree(true);}cam={x:drag.camX+dx,y:drag.camY+dy};draw();},{signal});
+  viewport.addEventListener('pointermove',e=>{if(paused||!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<18)return;if(!drag.moved){drag.moved=true;cancelRoute();releaseDirections();viewport.setPointerCapture(e.pointerId);viewport.classList.add('is-dragging');setFree(true);}cam={x:drag.camX+dx,y:drag.camY+dy};draw();},{signal});
   for(const event of ['pointerup','pointercancel','lostpointercapture'])viewport.addEventListener(event,e=>{if(!drag||drag.id!==(e as PointerEvent).pointerId)return;swallowClick=event==='pointerup'&&drag.moved;drag=null;viewport.classList.remove('is-dragging');},{signal});
   // A drag that ends over a building must not also walk there.
   viewport.addEventListener('click',e=>{if(swallowClick){swallowClick=false;e.stopPropagation();e.preventDefault();}},{signal,capture:true});

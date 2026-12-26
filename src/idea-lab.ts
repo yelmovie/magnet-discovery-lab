@@ -147,7 +147,7 @@ function bindEditor(c: Context, i: Idea, changed: () => void) {
     playEffect('snap', c.s.settings); commit();
   };
   svg.addEventListener('pointerdown', e => {
-    if (activePointer !== null || !e.isPrimary || e.button !== 0) return;
+    if (activePointer !== null || e.button !== 0) return;
     const p = at(e), hit = (e.target as Element).closest<SVGGElement>('[data-uid]');
     if (placing) { drawing = 'place'; cursor = inside(p, 15, 20); }
     else if (tool === 'move') {

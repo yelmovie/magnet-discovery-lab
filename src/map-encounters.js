@@ -145,7 +145,7 @@ export function mountMapEncounters({
   let tap=null;
   attack.addEventListener('pointerdown',event=>{
     event.stopPropagation();
-    if(!event.isPrimary||event.pointerType==='mouse'||event.button!==0)return;
+    if(event.pointerType==='mouse'||event.button!==0)return;
     tap={id:event.pointerId,x:event.clientX,y:event.clientY};
     attack.setPointerCapture?.(event.pointerId);
   },{signal});

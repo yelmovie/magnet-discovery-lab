@@ -23,7 +23,7 @@ export function bindDrag(c: Context, id: string, start: Point, end: (p: Point) =
   const unavailable = () => (el as HTMLButtonElement).disabled || c.root.inert || el.inert;
   const location = (e: PointerEvent) => { const r = board.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * 100, y: (e.clientY - r.top) / r.height * 100 }; };
   el.addEventListener('pointerdown', e => {
-    if (!(e instanceof PointerEvent) || e.button !== 0 || !e.isPrimary || active || unavailable() || document.querySelector('.modal-backdrop')) return;
+    if (!(e instanceof PointerEvent) || e.button !== 0 || active || unavailable() || document.querySelector('.modal-backdrop')) return;
     syncPosition();
     e.preventDefault(); active = true; travelled = false; pointer = e.pointerId; anchor = { ...p }; const q = location(e); offset = { x: p.x - q.x, y: p.y - q.y };
     el.setPointerCapture(pointer); el.classList.add('dragging'); el.focus({ preventScroll: true });
@@ -72,7 +72,8 @@ export function bindPlacement(root: HTMLElement): () => void {
   let press: {id:number;x:number;y:number}|null=null;
   const cancelPress=()=>{press=null;};
   root.addEventListener('piece-select',event=>{const piece=(event.target as HTMLElement).closest<HTMLElement>('[data-drag]');if(piece)select(piece);},{signal:controller.signal});
-  root.addEventListener('pointerdown',event=>{if(!event.isPrimary)return;const target=event.target as HTMLElement;press=selected&&event.button===0&&target.closest('.play-board')&&!target.closest('button')?{id:event.pointerId,x:event.clientX,y:event.clientY}:null;},{signal:controller.signal});
+  // The latest finger is the tap, so a palm resting on the board does not swallow it.
+  root.addEventListener('pointerdown',event=>{const target=event.target as HTMLElement;press=selected&&event.button===0&&target.closest('.play-board')&&!target.closest('button')?{id:event.pointerId,x:event.clientX,y:event.clientY}:null;},{signal:controller.signal});
   root.addEventListener('pointerup',event=>{const start=press;press=null;if(start&&start.id===event.pointerId&&Math.hypot(event.clientX-start.x,event.clientY-start.y)<10)place(event);},{signal:controller.signal});
   root.addEventListener('pointercancel',cancelPress,{signal:controller.signal});
   root.addEventListener('lostpointercapture',cancelPress,{signal:controller.signal});
