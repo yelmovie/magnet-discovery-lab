@@ -45,6 +45,10 @@ body.quest-mode #app .idea-lab {
 .idea-palette { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; overflow-y: auto; }
 .idea-stick { display: grid; justify-items: center; gap: 0; min-height: 76px; padding: 4px; border: 2px solid #d8cda6; border-radius: 12px; background: #fffdf6; color: inherit; font-size: 15px; cursor: pointer; }
 .idea-stick[aria-pressed='true'] { border-color: #c9531c; background: #ffeed8; }
+/* A drag carries the part to the board, and a resting palm must not turn it into a pinch. Where the palette overflows, an up-down swipe still scrolls it. */
+.idea-stick { touch-action: pan-y; }
+.idea-still .idea-stick { touch-action: none; }
+.idea-carried { position: fixed; z-index: 5; top: -32px; left: -32px; width: 64px; height: 64px; pointer-events: none; }
 .idea-board { min-width: 0; min-height: 0; display: grid; place-items: center; }
 #idea-canvas { display: block; max-width: 100%; max-height: 100%; aspect-ratio: 16 / 9; width: 100%; background: #fffdf4; background-image: linear-gradient(#e7dfc4 1px, transparent 1px), linear-gradient(90deg, #e7dfc4 1px, transparent 1px); background-size: 6.25% 11.11%; border: 2px solid #8d7a4a; border-radius: 12px; touch-action: none; cursor: crosshair; }
 .idea-sticker { cursor: grab; }

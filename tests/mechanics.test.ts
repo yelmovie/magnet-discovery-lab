@@ -7,6 +7,8 @@ import { missionView, prepareQuickMailbox } from '../src/mission-play';
 import { deliveryCourse, missionReady, puzzleHint, puzzleSolved } from '../src/mission-model';
 import type { Context } from '../src/activity-types';
 import { bindPlacement } from '../src/manipulation';
+import { bindEditor } from '../src/idea-lab';
+import { emptyIdea } from '../src/idea-model';
 import { glassStains } from '../src/aquarium-glass';
 import { padHints, reachHints, ringHints, sortHints } from '../src/mission-content';
 import { coaching } from '../src/coach';
@@ -285,6 +287,35 @@ describe('학생 조작으로 완성하는 탐구', () => {
     expect(m.c.root.querySelector('.mission-feedback')!.textContent).toContain('너무 멀어');
     m.place('cleaner',{x:30,y:48});tick(.1);
     expect(m.c.root.querySelector('.mission-feedback')!.textContent).toContain('다시 연결');
+  });
+  it('유리를 빨리 문질러도 패드가 따라오고, 끝까지 확 당기면 떨어진다',()=>{
+    const m=mount(7,{paceVersion:1,mechanicsVersion:1});
+    const sweep=(from:number,to:number,seconds:number)=>{for(let t=.04;t<seconds+.04;t+=.04){m.place('cleaner',{x:from+(to-from)*Math.min(1,t/seconds),y:48});tick(.04);}};
+    sweep(27,58,.2);for(let k=0;k<4;k++){sweep(58,26,.16);sweep(26,58,.16);}
+    expect(m.a.values.padDetached).not.toBe(true);
+    sweep(58,26,.3);sweep(26,77,.08);
+    expect(m.a.values.padDetached).toBe(true);
+  });
+  it('설계 부품은 끌어다 놓아도, 눌러 고른 뒤 판을 눌러도 한 개만 붙는다',()=>{
+    const root=new ElementStub(),svg=new ElementStub(),part=new ElementStub(),i=emptyIdea();
+    part.dataset.sticker='2';part.elements.set('svg',Object.assign(new ElementStub(),{cloneNode:()=>Object.assign(new ElementStub(),{remove(){}})}));
+    Object.assign(svg,{getBoundingClientRect:()=>({left:200,top:0,right:360,bottom:90,width:160,height:90}),getScreenCTM:()=>({inverse:()=>({})})});
+    vi.stubGlobal('DOMPoint',class{constructor(public x:number,public y:number){}matrixTransform(){return {x:this.x-200,y:this.y};}});
+    root.elements.set('#idea-canvas',svg);root.elements.set('[data-sticker]',part);root.elements.set('.idea-buddy p',new ElementStub());
+    for(const name of ['flip','remove','undo'])root.elements.set(`[data-edit="${name}"]`,new ElementStub());
+    const s=freshSave();s.settings.effects=false;
+    bindEditor({screen:9,s,a:emptyActivity(),root:root as unknown as HTMLElement,touch:vi.fn(),meta:vi.fn(),refresh:vi.fn(),notify:vi.fn()},i,()=>{});
+    const send=(el:ElementStub,type:string,x:number,y=40,id=1)=>el.dispatchEvent(new PointerEvent(type,{clientX:x,clientY:y,pointerId:id}));
+    const click=()=>part.dispatchEvent(Object.assign(new Event('click'),{detail:1}));
+    const drag=(end:number,last='pointerup')=>{send(part,'pointerdown',50);send(part,'pointermove',120);send(part,'pointermove',end);send(part,last,end);};
+    drag(280);click();
+    expect(i.stickers).toMatchObject([{id:'iron',x:80,y:40}]);
+    drag(150);drag(280,'pointercancel');
+    send(svg,'pointerdown',300);send(svg,'pointerup',300);
+    expect(i.stickers).toHaveLength(1);
+    send(part,'pointerdown',50);send(part,'pointermove',58);send(part,'pointerup',58);click();
+    send(svg,'pointerdown',300);send(svg,'pointerup',300);
+    expect(i.stickers).toMatchObject([{x:80},{x:100}]);
   });
   it('물속 패드가 닦은 자국은 저장되고 떨어진 손잡이만 움직이면 번지지 않는다',()=>{
     const m=mount(7,{paceVersion:1,mechanicsVersion:1});

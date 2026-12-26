@@ -4,6 +4,8 @@ import { mailboxAssembled } from './mailbox-assembly';
 import { materialCatalog, materialClassified, sortingSpecimens } from './material-sorting';
 
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, (a.y - b.y) * .5625);
+/** Activity 7: the pad inside the glass falls off when the handle gets this far ahead of it. */
+export const padReach = 26;
 // The facing edges touch at six world units; one division on this experiment's ruler is six units wide.
 export const distanceRuler = { contact:6, cell:6, magnetTip:4, clipTip:2 };
 export function clearanceCells(magnet:Point,object:Point):number {

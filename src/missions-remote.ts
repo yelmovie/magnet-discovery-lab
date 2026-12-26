@@ -1,6 +1,6 @@
 import { autoplaySpeed } from './autoplay-controls';
 import { opposite, type Point, type Pole } from './domain';
-import { deliveryCourse, deliveryRoute, distance, missionReady, puzzleHint } from './mission-model';
+import { deliveryCourse, deliveryRoute, distance, missionReady, padReach, puzzleHint } from './mission-model';
 import { deliveryHints, padHints } from './mission-content';
 import { playEffect } from './game-audio';
 import { clearedGlass, drawGlassStain, glassStains, wipeGlass } from './aquarium-glass';
@@ -11,7 +11,7 @@ export function aquarium(v: Surface){
   let previous=performance.now(), raf=0, lastSave=0;
   let pad=v.p('inner-pad',pt(29,48));
   const handleStart=pt(27,47), mask=new Set(v.a.mask);
-  let connected=!v.has('padDetached')&&distance(v.p('cleaner',handleStart),pad)<18;
+  let connected=!v.has('padDetached')&&distance(v.p('cleaner',handleStart),pad)<padReach;
   const counts=glassStains.map((_,i)=>Number(v.a.values[`scrubDistance${i}`]||0));
   const turns=glassStains.map((_,i)=>Number(v.a.values[`scrubTurns${i}`]||0));
   const directions=[0,0,0],legs=[0,0,0];
@@ -81,10 +81,10 @@ export function aquarium(v: Surface){
   }
   function follow(now:number){
     raf=0;
-    const dt=Math.max(0,Math.min((now-previous)/1000,.045))*(v.c.root.dataset.demoRun!==undefined?autoplaySpeed(v.s.settings):1);previous=now;
+    const dt=Math.max(0,Math.min((now-previous)/1000,.1))*(v.c.root.dataset.demoRun!==undefined?autoplaySpeed(v.s.settings):1);previous=now;
     if(v.c.root.dataset.demoPaused===undefined&&!document.hidden&&!v.c.root.inert&&!document.querySelector('dialog[open],.modal-backdrop')){
       const handle=v.p('cleaner',handleStart),gap=distance(handle,pad);
-      const next=gap<(connected?18:8);
+      const next=gap<(connected?padReach:8);
       if(connected!==next){
         connected=next;v.a.values.padDetached=!connected;
         if(!connected&&v.a.values.puzzleVersion===1)v.miss('손잡이가 너무 멀어져서 패드가 떨어졌어. 물속 패드 앞으로 돌아와 붙여 줘.',padHints);
@@ -92,7 +92,8 @@ export function aquarium(v: Surface){
         updateSection();v.c.touch();v.c.meta();
       }
       if(!connected)return;
-      const k=gap<.04?1:1-Math.exp(-dt*4), before=pad;
+      // 20/s with padReach keeps the pad under quick rubbing on slow tablets too; a jump across the glass still pulls it off.
+      const k=gap<.04?1:1-Math.exp(-dt*20), before=pad;
       pad=pt(before.x+(handle.x-before.x)*k,before.y+(handle.y-before.y)*k);
       v.set('inner-pad',pad);wipe(before);v.draw();
       if(k===1){v.c.touch();return;}

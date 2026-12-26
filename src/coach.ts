@@ -2,7 +2,7 @@ import { ready, type Activity, type Save } from './domain';
 import { materialClassified, sortingSpecimens } from './material-sorting';
 import { keyRescueText, shakePrompt } from './mission-content';
 import { inquiryPhase } from './inquiry-model';
-import { deliveryRoute, distance, cellLabel, clearanceCells, nearRulerMark, missionReady, paperGapMiddle, puzzleHint, ringCount, ringFloating, ringPlaced } from './mission-model';
+import { deliveryRoute, distance, cellLabel, clearanceCells, nearRulerMark, missionReady, paperGapMiddle, puzzleHint, ringCount, ringFloating, ringPlaced, padReach } from './mission-model';
 import { magnetInstalled, mailbox } from './mailbox';
 import { nextMailboxPart, mailboxParts, partKey, partInstalled } from './mailbox-assembly';
 import { currentPrompt } from './inquiry-prompts';
@@ -165,7 +165,7 @@ export function coaching(n: number, a: Activity, s: Save): Coaching {
     case 7:
       total = 3; done = [0, 1, 2].filter(i => f(`clean${i}`)).length;
       action = paced?'빨간 손잡이로 얼룩을 쓸어 봐. 물속 패드가 따라와!':'빨간 손잡이를 얼룩 위에서 천천히 좌우로 움직여 봐'; focus = 'cleaner';
-      if(f('padDetached')||distance(a.points.cleaner||{x:27,y:47},a.points['inner-pad']||{x:29,y:48})>=18)action='빨간 손잡이를 물속 패드 가까이 가져가 다시 붙여 줘';
+      if(f('padDetached')||distance(a.points.cleaner||{x:27,y:47},a.points['inner-pad']||{x:29,y:48})>=padReach)action='빨간 손잡이를 물속 패드 가까이 가져가 다시 붙여 줘';
       clues = ['두 자석은 유리벽 양쪽에서 서로 당겨. 손으로 잡는 것은 밖의 빨간 손잡이야.', '물속 패드가 유리 안쪽을 문지르면 초록 이끼와 뿌연 물때가 지워져.']; break;
     case 8:
       total = 1; done = Number(missionReady(n,a,s));

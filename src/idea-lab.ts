@@ -110,7 +110,7 @@ function feedbackStep(i: Idea) {
 }
 const bodies: Record<number, ((i: Idea, s: Save) => string)[]> = { 9: [i => problemStep(i), propertyStep, sketchStep], 10: [pitchStep, showStep, feedbackStep] };
 
-function bindEditor(c: Context, i: Idea, changed: () => void) {
+export function bindEditor(c: Context, i: Idea, changed: () => void) {
   const svg = c.root.querySelector<SVGSVGElement>('#idea-canvas');
   if (!svg) return;
   let tool: 'pen' | 'arrow' | 'move' = 'pen', placing = '', selected = -1;
@@ -177,7 +177,7 @@ function bindEditor(c: Context, i: Idea, changed: () => void) {
     if (e.pointerId !== activePointer) return;
     const gesture = drawing, cancelled = e.type !== 'pointerup';
     drawing = ''; activePointer = null;
-    if (gesture === 'place' && !cancelled) { place(at(e)); return; }
+    if (gesture === 'place' && !cancelled && placing) { place(at(e)); return; }
     if (gesture === 'arrow') {
       const [a, b] = i.arrows.at(-1)!;
       if (cancelled || Math.hypot(a.x - b.x, a.y - b.y) < 8) i.arrows.pop();
@@ -211,12 +211,40 @@ function bindEditor(c: Context, i: Idea, changed: () => void) {
       history.push(() => { Object.assign(sticker, previous); }); commit();
     }
   });
-  buttons<HTMLButtonElement>('[data-sticker]').forEach(b => b.addEventListener('click', e => {
-    placing = placing === b.dataset.sticker ? '' : b.dataset.sticker!;
-    c.root.querySelector('.idea-buddy p')!.textContent = placing ? '판을 누르거나 방향키로 옮긴 뒤 Enter를 눌러 붙여 봐.' : steps[c.screen][stepOf(c.screen, i)].buddy;
-    if (placing && e.detail === 0) svg.focus({ preventScroll: true });
-    paint();
-  }));
+  // A part can also be carried from the palette and dropped on the board; a short tap still only picks it.
+  buttons<HTMLButtonElement>('[data-sticker]').forEach(b => {
+    // Each part keeps its own finger, so a palm sliding on one part does not block picking another.
+    let lift: { id: number; x: number; y: number; ghost?: Element } | null = null, carried = false;
+    b.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || lift?.ghost) return;
+      lift = { id: e.pointerId, x: e.clientX, y: e.clientY }; carried = false;
+      b.setPointerCapture(e.pointerId);
+    });
+    b.addEventListener('pointermove', e => {
+      if (lift?.id !== e.pointerId) return;
+      if (!lift.ghost) {
+        if (Math.hypot(e.clientX - lift.x, e.clientY - lift.y) < 16) return;
+        carried = true;
+        lift.ghost = b.querySelector('svg')!.cloneNode(true) as Element;
+        lift.ghost.classList.add('idea-carried'); c.root.append(lift.ghost);
+      }
+      (lift.ghost as SVGElement).style.translate = `${e.clientX}px ${e.clientY}px`;
+    });
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) b.addEventListener(event, e => {
+      if (lift?.id !== e.pointerId) return;
+      const board = svg.getBoundingClientRect(), dropped = e.type === 'pointerup' && lift.ghost &&
+        e.clientX >= board.left && e.clientX <= board.right && e.clientY >= board.top && e.clientY <= board.bottom;
+      lift.ghost?.remove(); lift = null;
+      if (dropped) { placing = b.dataset.sticker!; place(at(e)); }
+    });
+    b.addEventListener('click', e => {
+      if (carried && e.detail) { carried = false; return; } // the click that ends a mouse drag
+      placing = placing === b.dataset.sticker ? '' : b.dataset.sticker!;
+      c.root.querySelector('.idea-buddy p')!.textContent = placing ? '판을 누르거나 방향키로 옮긴 뒤 Enter를 눌러 붙여 봐.' : steps[c.screen][stepOf(c.screen, i)].buddy;
+      if (placing && e.detail === 0) svg.focus({ preventScroll: true });
+      paint();
+    });
+  });
   buttons<HTMLButtonElement>('[data-tool]').forEach(b => b.addEventListener('click', () => { tool = b.dataset.tool as typeof tool; placing = ''; if (tool !== 'move') selected = -1; paint(); }));
   let flipped = -Infinity; // A bounce of the same tap (under 300 ms) must not flip the pole straight back.
   edit('flip').addEventListener('click', () => { const sticker = target(), now = performance.now(); if (sticker && now - flipped >= 300) { flipped = now; const pole = sticker.pole; sticker.pole = pole === 'S' ? 'N' : 'S'; history.push(() => { sticker.pole = pole; }); commit(); } });

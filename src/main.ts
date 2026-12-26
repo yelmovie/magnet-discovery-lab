@@ -35,6 +35,7 @@ import { playStory, type FilmId } from './story-video';
 import { ensureAudio, syncAudioSettings, playEffect, playNarration, playUnlock, effectRinging, narrationActive, setAudioPaused, setMusicTheme, setMusicDuck, READING_DUCK, normalizedAudioSettings, anySoundOn } from './game-audio';
 import { restorationView } from './restoration';
 import { bindPlacement } from './manipulation';
+import { bindFingerTaps } from './finger-taps.js';
 import { trialPicture, readableRecord } from './trial-records';
 import { rewardBelt } from './rewards';
 import { learningNotesMarkup } from './learning-notes';
@@ -47,6 +48,7 @@ import type { View } from './activity-types';
 import { bindRewardSound, dropRewardCard, holdRewardCard, ownedRewardCards, queueRewardCard, revealRewardCard, rewardCardDue, rewardCardOrigin, rewardSlotsHtml } from './map-reward-cards';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
+bindFingerTaps(window);
 type Page = 'title' | 'city' | 'activity' | 'core' | 'ending' | 'certificate';
 let s: Save = freshSave(), page: Page = 'title';
 let screen = 1, city: ExpeditionHandle | undefined, cleanup: (() => void) | undefined;

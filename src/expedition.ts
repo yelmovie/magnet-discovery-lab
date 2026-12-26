@@ -335,11 +335,6 @@ export function mountExpedition(root:HTMLElement, options:{save:Save;admin:boole
     press:d=>{held.delete('pad');pressDirection('pad',{x:d==='left'?-1:d==='right'?1:0,y:d==='up'?-1:d==='down'?1:0});},release:()=>{held.delete('pad');readDirection();},
     tap:d=>{resumeFollow();cancelRoute();p=walkRoad(p,{x:d==='left'?-1:d==='right'?1:0,y:d==='up'?-1:d==='down'?1:0},1.2);}
   });
-  // A second finger (the other hand holding an arrow) gets no click from the browser, so its short tap presses the big button here.
-  let nextTap:{id:number;x:number;y:number}|null=null;
-  nextButton?.addEventListener('pointerdown',e=>{nextTap=!e.isPrimary&&e.pointerType==='touch'&&e.button===0?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;},{signal});
-  nextButton?.addEventListener('pointerup',e=>{const t=nextTap;nextTap=null;if(t?.id===e.pointerId&&Math.hypot(e.clientX-t.x,e.clientY-t.y)<18&&!nextButton.disabled)nextButton.click();},{signal});
-  nextButton?.addEventListener('pointercancel',()=>{nextTap=null;},{signal});
   const keyDirs:Record<string,Point>={ArrowUp:{x:0,y:-1},KeyW:{x:0,y:-1},ArrowDown:{x:0,y:1},KeyS:{x:0,y:1},ArrowLeft:{x:-1,y:0},KeyA:{x:-1,y:0},ArrowRight:{x:1,y:0},KeyD:{x:1,y:0}};
   window.addEventListener('keydown',e=>{if(paused||!keyDirs[e.code]||e.ctrlKey||e.metaKey||e.altKey||(e.target instanceof HTMLElement&&(e.target.isContentEditable||e.target.closest('dialog,[role="dialog"],input,textarea,select'))))return;e.preventDefault();if(!e.repeat)pressDirection(e.code,keyDirs[e.code]);},{signal});
   window.addEventListener('keyup',e=>{if(held.delete(e.code))readDirection();},{signal});window.addEventListener('blur',releaseDirections,{signal});
