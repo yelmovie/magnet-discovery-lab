@@ -158,3 +158,7 @@
 - `run-stage/iron-bridge-plate.webp`(1024×803, 투명): 틈 건너편에 서 있다가 자석에 끌려 넘어지는 철 다리판. 원본 PNG는 외장 `.tmp/art-20261225/iron-bridge-plate.png`.
 - `run-stage/magnet-door.webp`(1024×789, 투명): 같은 극으로 밀어 여는 자석 문. 가운데 원판의 새빨강만 게임의 N극 색(#be3d39)으로 맞췄고 나머지 픽셀은 그대로다. 원본은 `.tmp/art-20261225/magnet-door.png`, 색을 맞춘 것은 `magnet-door-toned.png`. 원판 위의 N 글자는 코드로 그린다.
 내장 생성 원본은 화면에 적용한 것을 확인한 뒤 지움.
+
+## 2026-12-27 지도 악당 자석 색
+
+지도 악당 스프라이트 2장: `adventure/map-villain-{left,right}-v3.webp`(768×128). G9의 v2에서 첫 칸(서 있는 모습)이 든 말굽자석의 두 끝이 모두 파랑이던 것을, 위 팔 빨강·아래 팔 파랑으로 색만 바꿨다. 새로 생성한 그림은 없다. 다른 다섯 칸과 자석 밖은 바뀐 픽셀 0. 만든 도구: `assets/source/villain-poles-20261227/recolor.mjs`(저장소 맨 위에 복사해 실행).

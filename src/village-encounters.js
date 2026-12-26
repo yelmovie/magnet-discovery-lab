@@ -11,8 +11,8 @@ const STAGES = [
 ];
 const palette = '#67b4f8';
 const art = {
-  left: '/assets/adventure/map-villain-left-v2.webp',
-  right: '/assets/adventure/map-villain-right-v2.webp',
+  left: '/assets/adventure/map-villain-left-v3.webp',
+  right: '/assets/adventure/map-villain-right-v3.webp',
   frames: 6,
 };
 const reactions = [
