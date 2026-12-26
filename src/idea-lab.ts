@@ -320,6 +320,11 @@ export function ideaView(screen: number, a: Activity, s: Save, preview = false):
     <dialog class="idea-present" aria-label="내 발명 발표">${ideaCard(i)}<div><button type="button" class="btn" data-act="present-close" autofocus>닫기</button></div></dialog></div>`;
   return { html, bind(c) {
     const events = new AbortController(), signal = events.signal, root = c.root;
+    // While nothing here scrolls, a resting palm that slides is not a swipe, so the browser must not cancel the drawing finger (idea-lab.css).
+    const scrollers = [...root.querySelectorAll<HTMLElement>('.idea-body, .idea-palette, .idea-used')];
+    const still = () => root.classList.toggle('idea-still', scrollers.every(e => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1));
+    const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(still) : undefined;
+    for (const e of scrollers) { sizes?.observe(e); if (e.firstElementChild) sizes?.observe(e.firstElementChild); }
     if (meeting) root.toggleAttribute('data-meeting-motion', s.settings.motion);
     const refreshGate = () => {
       remember();
@@ -447,6 +452,6 @@ export function ideaView(screen: number, a: Activity, s: Save, preview = false):
       playEffect('success'); update(c);
     }, { signal });
     act('buddy', () => { for (const f of buddyFeedback(i)) if (!i.feedback.some(item => item.question === f.question)) i.feedback.push(f); update(c); });
-    return () => { stopVoice(); events.abort(); };
+    return () => { stopVoice(); events.abort(); sizes?.disconnect(); };
   } };
 }

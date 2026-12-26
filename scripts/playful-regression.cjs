@@ -312,6 +312,8 @@ async function workshop() {
   assert.equal((await save()).idea.stickers[0].pole,'S');
   await page.locator('[data-edit="undo"]').click();
   assert.deepEqual((await save()).idea.stickers,[sticker]);
+  // Nothing on the sketch screen scrolls here, so a sliding palm must not become a swipe that cancels the drawing finger.
+  assert.deepEqual(await page.evaluate(()=>[document.querySelector('.idea-lab').classList.contains('idea-still'),...['.idea-lab','.idea-body','.idea-palette'].map(s=>getComputedStyle(document.querySelector(s)).touchAction)]),[true,'pinch-zoom','pinch-zoom','pinch-zoom'],'the still sketch screen blocks page panning');
   await page.screenshot({path:out+'/activity-9.png'});
   await reload();
   assert.equal(await step().getAttribute('data-idea-step'),'2','continue restores the workshop draft at its actual step');
