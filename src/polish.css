@@ -181,6 +181,15 @@ body.quest-mode .view3d-stage {
   border: 1px solid var(--polish-line); border-radius: 16px; cursor: grab;
   background: radial-gradient(ellipse at 50% 38%, #fffdf4, #efe2c3 72%, #e2cfa6);
 }
+body.quest-mode .ring-faces {
+  height: 100%; display: flex; align-items: center; justify-content: space-evenly;
+  gap: 6px; padding: 6px; font-size: clamp(15px, 2.2vw, 24px); cursor: default;
+}
+body.quest-mode .ring-faces div { display: grid; gap: 3px; text-align: center; }
+body.quest-mode .ring-faces strong { margin-bottom: 8px; }
+body.quest-mode .ring-faces span { color: white; padding: .5em .8em; border-radius: .5em; font-weight: 700; }
+body.quest-mode .ring-faces [data-pole="N"] { background: #b33129; }
+body.quest-mode .ring-faces [data-pole="S"] { background: #215e99; }
 body.quest-mode .view3d-stage:active { cursor: grabbing; }
 body.quest-mode .view3d-stage canvas { display: block; width: 100%; height: 100%; }
 body.quest-mode .view3d .view3d-loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--polish-muted); }

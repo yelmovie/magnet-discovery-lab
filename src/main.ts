@@ -24,6 +24,7 @@ import { promptPending } from './inquiry-prompts';
 import { inquiryPhase } from './inquiry-model';
 import { missionView, prepareQuickMailbox } from './mission-play';
 import { missionReady } from './mission-model';
+import { ringFallback } from './ring-fallback';
 import { rememberExperiment } from './experiment-scenes';
 import { captureRunFrame } from './run-course';
 import { missionQuestion, missionGuide, questRewards, abilityStatements } from './mission-content';
@@ -513,16 +514,26 @@ type Open3d = { kind: 'rings'; released: boolean; rings: { top: 'N' | 'S'; onPol
 function open3d(detail: Open3d) {
   const title = '고리자석을 3D로 돌려 보기';
   let dispose = () => {};
-  const modal = showModal(`<div class="view3d"><h2>${title}</h2><p class="view3d-guide">끌어서 돌려 봐. 아래에서 올려다보면 마주 보는 면의 극이 보여.</p><div class="view3d-stage" role="img" aria-label="기둥에 끼운 고리자석과 각 면의 극 표시"><p class="view3d-loading">3D 장면을 불러오는 중…</p></div><p class="view3d-note" role="status" aria-live="polite">${detail.released ? '실험대에서 손을 뗀 뒤의 모습이야.' : '아직 손을 떼기 전이야. 실험대에서 손을 떼면 높이가 바뀌어.'}</p></div>`, title, () => dispose());
+  const modal = showModal(`<div class="view3d"><h2>${title}</h2><p class="view3d-guide">끌어서 돌려 봐. 아래에서 올려다보면 마주 보는 면의 극이 보여.</p><div class="view3d-stage" role="img" aria-label="고리자석과 각 면의 극 표시"><p class="view3d-loading">3D 장면을 불러오는 중…</p></div><p class="view3d-note" role="status" aria-live="polite">${detail.released ? '실험대에서 손을 뗀 뒤의 모습이야.' : '아직 손을 떼기 전이야. 실험대에서 손을 떼면 높이가 바뀌어.'}</p></div>`, title, () => dispose());
   modal.dialog.classList.add('view3d-dialog');
   const stage = modal.dialog.querySelector<HTMLElement>('.view3d-stage')!;
   void import('./three-view').then(async m => {
+    if (!stage.isConnected) return;
     const lifts = m.ringLifts(detail.rings.filter(r => r.onPole).map(r => r.top), detail.released); let k = 0;
     const release = await m.mountRingView(stage, detail.rings.map(r => ({ ...r, lift: r.onPole ? lifts[k++] : 0 })), s.settings.motion);
     // Closed while loading: free the renderer at once instead of leaving it running detached.
     if (!stage.isConnected) return release();
     dispose = release; stage.querySelector('.view3d-loading')?.remove();
-  }).catch(() => { stage.innerHTML = '<p class="view3d-loading">3D 장면을 불러오지 못했어. 실험대에서 그대로 계속할 수 있어.</p>'; });
+  }).catch(error => {
+    if (!stage.isConnected) return;
+    const unavailable = error instanceof Error && /WebGL context/i.test(error.message);
+    modal.dialog.querySelector<HTMLElement>('.view3d-guide')!.textContent = unavailable
+      ? '이 화면에서는 3D를 켤 수 없어. 고리의 윗면과 아랫면을 비교해 봐.'
+      : '3D 그림을 불러오지 못했어. 창을 닫고 다시 열어 봐.';
+    stage.removeAttribute('role'); stage.removeAttribute('aria-label');
+    stage.innerHTML = ringFallback(detail.rings);
+    modal.dialog.querySelector<HTMLElement>('.view3d-note')!.textContent = '창을 닫으면 실험대에서 이어서 할 수 있어.';
+  });
 }
 function bindConceptLinks(root: HTMLElement) { root.querySelectorAll<HTMLButtonElement>('[data-concept]').forEach(button=>button.addEventListener('click',()=>openConcept(Number(button.dataset.concept)))); }
 function setTeacherPreview(enabled:boolean) {

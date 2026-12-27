@@ -12,8 +12,15 @@ export type RingPose = { top: Pole; onPole: boolean; lift: number };
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map<string, Promise<THREE.Group>>();
-const model = (name: string) => {
-  if (!cache.has(name)) cache.set(name, loader.loadAsync(`/assets/3d/${name}.glb`).then(g => g.scene));
+export const loadRingModel = (name: 'ring-stand' | 'ring-magnet') => {
+  // Share pending/successful reads, but let the next visit retry a failed download.
+  if (!cache.has(name)) {
+    const pending = loader.loadAsync(`/assets/3d/${name}.glb`).then(g => g.scene).catch(error => {
+      cache.delete(name);
+      throw error;
+    });
+    cache.set(name, pending);
+  }
   return cache.get(name)!.then(scene => {
     const copy = scene.clone(true);
     copy.traverse(o => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -23,11 +30,28 @@ const model = (name: string) => {
 
 // Measured from the Meshy originals (metres): stand base top, ring thickness, ring outer radius.
 const STAND_TOP = 0.0142, RING_H = 0.01, RING_R = 0.0187, FLOAT_GAP = 0.014;
-function stage(host: HTMLElement, target: THREE.Vector3, distance: number, motion: boolean, dir = new THREE.Vector3(0.55, 0.42, 0.72)) {
+// The peg is 120 mm high. Keep spare rings and their labels in one row next
+// to the stand, at the same depth, so they don't hide behind each other.
+const TRAY_STEP = 0.063;
+function framingDistance(loose: number, aspect: number) {
+  const width = loose * TRAY_STEP + 0.068;
+  return Math.max(0.275, width / (0.50 * aspect) + 0.04);
+}
+export function ringCamera(loose: number, aspect: number) {
+  const target = new THREE.Vector3(loose * TRAY_STEP / 2, 0.056, 0);
+  const camera = new THREE.PerspectiveCamera(32, aspect, 0.01, 3);
+  const distance = framingDistance(loose, aspect);
+  camera.position.set(0.06, 0.30, 1).normalize().multiplyScalar(distance).add(target);
+  camera.lookAt(target);
+  camera.updateMatrixWorld();
+  return { camera, target, distance };
+}
+
+function stage(host: HTMLElement, loose: number, motion: boolean) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   const canvas = renderer.domElement;
   host.append(canvas);
   // Tablets under memory pressure can drop the GPU context; without this the learner sees an empty box.
@@ -49,15 +73,26 @@ function stage(host: HTMLElement, target: THREE.Vector3, distance: number, motio
   scene.add(sun);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(0.22, 48), new THREE.ShadowMaterial({ opacity: 0.22 }));
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-  const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 3);
-  camera.position.copy(dir).normalize().multiplyScalar(distance).add(target);
+  const { camera, target, distance } = ringCamera(loose, host.clientWidth && host.clientHeight ? host.clientWidth / host.clientHeight : 1);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(target); controls.enablePan = false; controls.enableDamping = motion;
   // Low enough to peek under a ring, never under the table.
   controls.minPolarAngle = 0.3; controls.maxPolarAngle = 1.82; controls.minDistance = distance * 0.45; controls.maxDistance = distance * 1.6;
   controls.update();
   controls.addEventListener('change', invalidate);
-  const resize = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); invalidate(); };
+  const resize = () => {
+    const w = host.clientWidth, h = host.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    if (camera.aspect !== w / h) {
+      const next = framingDistance(loose, w / h);
+      const ratio = next / framingDistance(loose, camera.aspect);
+      camera.position.sub(target).multiplyScalar(ratio).add(target);
+      controls.minDistance = next * 0.45; controls.maxDistance = next * 1.6;
+      camera.aspect = w / h; camera.updateProjectionMatrix();
+    }
+    invalidate();
+  };
   const observer = new ResizeObserver(resize); observer.observe(host); resize();
   let raf = 0;
   // A still scene is not drawn again; damping keeps firing 'change' until the camera settles.
@@ -84,25 +119,27 @@ function poleLabel(pole: Pole) {
   g.strokeStyle = '#fffaf0'; g.lineWidth = 8; g.stroke();
   g.fillStyle = '#fffaf0'; g.font = 'bold 76px "NanumSquareNeo", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(pole, 64, 70);
   const texture = new THREE.CanvasTexture(c); texture.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false })); sprite.scale.setScalar(0.0105); sprite.renderOrder = 2;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false })); sprite.scale.setScalar(0.0095); sprite.renderOrder = 2;
   return sprite;
 }
 
 /** Mirrors the 2D ring bench: rings on the pole stack at the heights the bench produced. */
 export async function mountRingView(host: HTMLElement, rings: RingPose[], motion: boolean) {
-  const stacked = rings.filter(r => r.onPole).length, peak = STAND_TOP + Math.max(0, ...rings.map(r => r.onPole ? r.lift : 0)) + RING_H;
-  const view = stage(host, new THREE.Vector3(stacked < rings.length ? 0.03 : 0, Math.max(0.035, peak * 0.6), 0), 0.22, motion);
+  const view = stage(host, rings.filter(r => !r.onPole).length, motion);
   try {
-    view.scene.add(await model('ring-stand'));
-    let table = 0;
+    view.scene.add(await loadRingModel('ring-stand'));
+    let table = 0, stacked = 0;
     for (const ring of rings) {
-      const mesh = await model('ring-magnet'), holder = new THREE.Group(); holder.add(mesh);
+      const mesh = await loadRingModel('ring-magnet'), holder = new THREE.Group(); holder.add(mesh);
       // The model's top face is N (red). An S-top ring is the same magnet turned over.
       if (ring.top === 'S') { mesh.rotation.x = Math.PI; mesh.position.y = RING_H; }
       if (ring.onPole) holder.position.set(0, STAND_TOP + ring.lift, 0);
-      else holder.position.set(0.065 + table++ * 0.045, 0, 0.03);
+      else holder.position.set(++table * TRAY_STEP, 0, 0);
       const top = poleLabel(ring.top), bottom = poleLabel(ring.top === 'N' ? 'S' : 'N');
-      top.position.set(RING_R + 0.008, RING_H, 0); bottom.position.set(RING_R + 0.008, 0, 0);
+      // Adjacent faces can touch. Put their labels on opposite sides.
+      if (ring.onPole) stacked++;
+      const labelX = (ring.onPole && stacked % 2 === 0 ? -1 : 1) * (RING_R + 0.008);
+      top.position.set(labelX, RING_H, 0); bottom.position.set(labelX, 0, 0);
       holder.add(top, bottom); view.scene.add(holder);
     }
   } catch (error) { view.dispose(); throw error; }

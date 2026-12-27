@@ -296,6 +296,30 @@ describe('학생 조작으로 완성하는 탐구', () => {
     sweep(58,26,.3);sweep(26,77,.08);
     expect(m.a.values.padDetached).toBe(true);
   });
+  it('활동 7에서 문지르는 도중 한 프레임이 늦어져도 패드가 떨어지지 않는다',()=>{
+    const m=mount(7,{paceVersion:1, mechanicsVersion:1, puzzleVersion:1});
+    const sample=(x:number,ms:number)=>{
+      m.place('cleaner',{x,y:50.5});
+      time+=ms;
+      const callbacks=[...frames.values()]; frames.clear(); callbacks.forEach(fn=>fn(time));
+      expect(m.a.values.padDetached).not.toBe(true);
+    };
+    // The same 150 ms stroke sampled once at 40 ms and again at 150 ms.
+    sample(26,40); tick(.4);
+    for(let i=0;i<4;i++){
+      sample(34.4,40); sample(57.5,110);
+      sample(49.1,40); sample(26,110);
+    }
+    expect(m.a.values.puzzleMisses??0).toBe(0);
+    expect(m.a.values.clean0).toBe(true);
+  });
+  it('활동 7에서 정지 상태로부터 한 번에 멀리 떼면 중간 얼룩이 닦이지 않는다',()=>{
+    const m=mount(7,{paceVersion:1, mechanicsVersion:1, puzzleVersion:1});
+    m.place('cleaner',{x:59,y:50.5});tick(.12);
+    expect(m.a.values.padDetached).toBe(true);
+    expect(m.a.values.puzzleMisses).toBe(1);
+    expect(m.a.mask).toEqual([]);
+  });
   it('설계 부품은 끌어다 놓아도, 눌러 고른 뒤 판을 눌러도 한 개만 붙는다',()=>{
     const root=new ElementStub(),svg=new ElementStub(),part=new ElementStub(),i=emptyIdea();
     part.dataset.sticker='2';part.elements.set('svg',Object.assign(new ElementStub(),{cloneNode:()=>Object.assign(new ElementStub(),{remove(){}})}));

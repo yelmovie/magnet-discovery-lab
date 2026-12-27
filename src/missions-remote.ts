@@ -11,6 +11,7 @@ export function aquarium(v: Surface){
   let previous=performance.now(), raf=0, lastSave=0;
   let pad=v.p('inner-pad',pt(29,48));
   const handleStart=pt(27,47), mask=new Set(v.a.mask);
+  let lastHandle:Point|undefined;
   let connected=!v.has('padDetached')&&distance(v.p('cleaner',handleStart),pad)<padReach;
   const counts=glassStains.map((_,i)=>Number(v.a.values[`scrubDistance${i}`]||0));
   const turns=glassStains.map((_,i)=>Number(v.a.values[`scrubTurns${i}`]||0));
@@ -83,25 +84,38 @@ export function aquarium(v: Surface){
     raf=0;
     const dt=Math.max(0,Math.min((now-previous)/1000,.1))*(v.c.root.dataset.demoRun!==undefined?autoplaySpeed(v.s.settings):1);previous=now;
     if(v.c.root.dataset.demoPaused===undefined&&!document.hidden&&!v.c.root.inert&&!document.querySelector('dialog[open],.modal-backdrop')){
-      const handle=v.p('cleaner',handleStart),gap=distance(handle,pad);
-      const next=gap<(connected?padReach:8);
-      if(connected!==next){
-        connected=next;v.a.values.padDetached=!connected;
-        if(!connected&&v.a.values.puzzleVersion===1)v.miss('손잡이가 너무 멀어져서 패드가 떨어졌어. 물속 패드 앞으로 돌아와 붙여 줘.',padHints);
-        else v.tell(connected?'안쪽 패드와 다시 연결됐어. 얼룩 위를 쓸어 봐.':'손잡이가 너무 멀어졌어. 물속 패드 앞으로 돌아와 붙여 줘.');
-        updateSection();v.c.touch();v.c.meta();
+      const handle=v.p('cleaner',handleStart), from=lastHandle??handle;
+      lastHandle=handle;
+      // During a sweep, a slow frame can cover most of a stain. Follow the path
+      // in small steps. A jump from rest or a detached pad still tests the endpoint.
+      const steps=connected&&distance(from,handle)>.04?Math.max(1,Math.ceil(dt*60)):1;
+      const pull=1-Math.exp(-dt*20/steps);
+      for(let i=1;i<=steps;i++){
+        const q=i===steps?handle:pt(from.x+(handle.x-from.x)*i/steps,from.y+(handle.y-from.y)*i/steps);
+        const gap=distance(q,pad);
+        const next=gap<(connected?padReach:8);
+        if(connected!==next){
+          connected=next;v.a.values.padDetached=!connected;
+          if(!connected&&v.a.values.puzzleVersion===1)v.miss('손잡이가 너무 멀어져서 패드가 떨어졌어. 물속 패드 앞으로 돌아와 붙여 줘.',padHints);
+          else v.tell(connected?'안쪽 패드와 다시 연결됐어. 얼룩 위를 쓸어 봐.':'손잡이가 너무 멀어졌어. 물속 패드 앞으로 돌아와 붙여 줘.');
+          updateSection();v.c.touch();v.c.meta();
+        }
+        if(!connected){if(i>1)v.draw();return;}
+        const before=pad;
+        pad=gap<.04?q:pt(before.x+(q.x-before.x)*pull,before.y+(q.y-before.y)*pull);
+        v.set('inner-pad',pad);
+        if(!v.has('clean-proof')){
+          wipe(before);
+          if(v.has('clean-proof'))return; // The parking animation now owns both parts.
+        }
       }
-      if(!connected)return;
-      // 20/s with padReach keeps the pad under quick rubbing on slow tablets too; a jump across the glass still pulls it off.
-      const k=gap<.04?1:1-Math.exp(-dt*20), before=pad;
-      pad=pt(before.x+(handle.x-before.x)*k,before.y+(handle.y-before.y)*k);
-      v.set('inner-pad',pad);wipe(before);v.draw();
-      if(k===1){v.c.touch();return;}
+      v.draw();
+      if(pad===handle){v.c.touch();return;}
       if(now-lastSave>1000){v.c.touch();lastSave=now;}
     }
     raf=requestAnimationFrame(follow);
   }
-  const moveHandle=()=>{if(!raf){previous=performance.now();raf=requestAnimationFrame(follow);}};
+  const moveHandle=()=>{if(!raf){lastHandle=undefined;previous=performance.now();raf=requestAnimationFrame(follow);}};
   v.drag('cleaner',handleStart,moveHandle,moveHandle,p=>pt(clamp(p.x,26,77),clamp(p.y,35,74)));
   v.cleanups.push(()=>cancelAnimationFrame(raf));
 }
