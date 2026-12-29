@@ -21,7 +21,7 @@ export function conceptMarkup(stage: number, replay: boolean, continueLabel = '�
     <div class="concept-actions">
       <button type="button" class="btn concept-play" data-video="play">재생</button>
       <button type="button" class="btn" data-video="restart">처음부터 보기</button>
-      <button type="button" class="btn primary" data-video="continue">${replay ? '탐험으로 돌아가기' : continueLabel}</button>
+      <button type="button" class="btn primary" data-video="continue" data-done-label="${replay ? '탐험으로 돌아가기' : continueLabel}">건너뛰기</button>
     </div>
   </div>
   <div class="concept-screen">
@@ -37,6 +37,9 @@ const FILM_LEVEL=.42,FILM_UNDER_VOICE=.3;
 export function bindConcept(dialog: HTMLElement, effects: boolean, motion: boolean, onContinue: () => void) {
   const video = dialog.querySelector<HTMLVideoElement>('video')!, controller = new AbortController();
   const signal = controller.signal;
+  const proceed=dialog.querySelector<HTMLButtonElement>('[data-video="continue"]')!;
+  video.addEventListener('play',()=>{proceed.textContent='건너뛰기';},{signal});
+  video.addEventListener('ended',()=>{proceed.textContent=proceed.dataset.doneLabel!;},{signal});
   const heading=dialog.querySelector<HTMLElement>('[data-concept-stage]')!;
   const stage=Number(heading.dataset.conceptStage);
   dialog.querySelector('.concept-actions')!.append(dialog.querySelector('.modal-close')!);
@@ -91,6 +94,6 @@ export function bindConcept(dialog: HTMLElement, effects: boolean, motion: boole
   video.addEventListener('error',fail,{signal});
   video.querySelector('source')?.addEventListener('error',fail,{signal});
   document.addEventListener('visibilitychange', () => { if (document.hidden) video.pause(); }, { signal });
-  if (motion && !matchMedia('(prefers-reduced-motion: reduce)').matches) void video.play().catch(sync); else sync();
+  void video.play().catch(()=>{if(!signal.aborted){video.muted=true;void video.play().catch(sync);}});
   return () => { releaseFocus();controller.abort(); video.pause(); video.removeAttribute('src'); video.querySelector('source')?.remove(); video.load(); };
 }

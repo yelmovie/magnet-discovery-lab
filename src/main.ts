@@ -252,8 +252,8 @@ function showPlace(index:number) {
 let currentView: View;
 // Teacher unlock opens every step, so "next" always moves on without writing completion records.
 function nextStep(a: Activity) {
-  if(screen===2&&a.values.mailboxQuickRepair===true)return {label:'개념영상 보기', enabled:missionReady(screen,a,s)&&(adminOn()||!promptPending(screen,a,s))};
-  if(screen===8&&a.values.puzzleRevision===2&&inquiryPhase(a)==='experiment'&&a.values.deliveryConceptSeen!==true)return {label:'개념 영상 보기',enabled:missionReady(screen,a,s)};
+  if(screen===2&&a.values.mailboxQuickRepair===true)return {label:'수리 마치기', enabled:missionReady(screen,a,s)&&(adminOn()||!promptPending(screen,a,s))};
+  if(screen===8&&a.values.puzzleRevision===2&&inquiryPhase(a)==='experiment'&&a.values.deliveryConceptSeen!==true)return {label:'배달 마치기',enabled:missionReady(screen,a,s)};
   const next = inquiryNext(screen, a, s);
   if (!adminOn()) return next;
   if (inquiryPhase(a) === 'experiment' && !(a.values.inquiryVersion === 2 && screen % 2)) return { label: next.label, enabled: true };
@@ -406,8 +406,9 @@ async function finishActivityOnce(conceptDone: boolean) {
     if(!idea&&!lampLit)playUnlock(s.settings,600);
     startActivity(screen+1);if(!idea)notify(`첫 탐구 완료! ${stageNames[stage]} 입구등이 켜졌어.`);return;
   }
-  go('city');
-  if(newResident&&city){
+  const reveal=()=>{
+    go('city');
+    if(newResident&&city){
     const expedition=city;
     expedition.welcomeResident(stage);
     if(s.settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -418,7 +419,11 @@ async function finishActivityOnce(conceptDone: boolean) {
       return;
     }
   }
-  showReward(stage,newResident);
+    showReward(stage,newResident);
+  };
+  if(!quick && !(screen===8&&activity.values.deliveryConceptSeen===true)){
+    openConcept(stage,false,reveal,'복구 결과 보기');
+  }else reveal();
 }
 function showReward(stage: number,newResident: boolean) {
   playEffect('reward',s.settings);
