@@ -60,6 +60,34 @@ describe('광장의 다섯 실험 정리 문제',()=>{
     s.final.complete=true;s.final.date=s.updated;expect(validSave(s)).toBe(true);
     page.dispose?.();
   });
+  it('세 문제에서 틀린 말과 할 일을 표시하고, 해결한 문제는 다시 열어도 바로잡은 말만 보여 준다',()=>{
+    const s=collected();
+    const text=(html:string)=>html.replace(/<[^>]*>/g,'').replaceAll('&nbsp;',' ');
+    for(const [i,claim] of finalClaims.entries()){
+      const page=mount(s);
+      expect(page.html).toContain('도깨비의 틀린 말을 바로잡아 줘!');
+      expect(page.html).toContain('aria-labelledby="claim-label final-question-title"');
+      expect(page.html).toContain('aria-describedby="claim-action"');
+      expect(text(page.html)).toContain('틀린 말');
+      expect(text(page.html)).toContain(claim.say);
+      expect(text(page.html)).not.toContain(claim.discovery);
+      expect(page.html).toMatch(/이 말이 틀린 걸 보여 주는 실험을 골라 봐\.[\s\S]*data-claim-card=/);
+      page.press(`[data-claim-card="${claim.activity}"]`);page.dispose?.();
+
+      const saved=migrateSave(structuredClone(s))!;
+      const solved=mount(saved);
+      expect(text(solved.html)).toContain('바로잡은 말');
+      expect(text(solved.html)).toContain(claim.discovery);
+      expect(text(solved.html)).toContain(claim.why);
+      expect(solved.html).not.toContain(claim.say);
+      expect(solved.html).not.toContain('실험을 골라 봐.');
+      expect(solved.root.querySelector('[data-review-next]')!.disabled).toBe(false);
+      expect(saved.final.review!.page).toBe(i);
+      solved.dispose?.();
+      const next=mount(s);next.press('[data-review-next]');next.dispose?.();
+    }
+    expect(text(restorationView(s).html)).toContain('금속이라고 모두 자석에 붙지는 않아.');
+  });
   it('고르기 수는 예전 다섯 문제보다 적고, 고르는 카드는 모두 학생이 한 실험이다',()=>{
     expect(finalClaims.reduce((n,c)=>n+c.cards.length,0)).toBeLessThan(finalQuestions.reduce((n,q)=>n+q.choices.length,0));
     // A learner who always taps the first photo is wrong on every claim.

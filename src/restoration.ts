@@ -50,24 +50,47 @@ function claimsView(s:Save,review:FinalReview,preview:boolean):View {
   if(!preview&&review.page>(firstPending<0?total:firstPending))review.page=firstPending;
   const summary=review.page>=total,index=Math.min(review.page,total-1),claim=finalClaims[index],solved=claims[index]===1,done=reviewPassed(review);
   const count=claims.filter(c=>c===1).length,records=keptRecords(s),look=claimLook(review,index),locked=!solved&&look.lock.locked;
-  const card=(n:number)=>{const picked=locked&&n===look.picked,aside=look.aside.includes(n);
-    return `<button type="button" data-claim-card="${n}" class="final-answer final-claim-card${solved&&n===claim.activity?' is-correct':''}${aside?' is-retry':''}${picked?' is-look':''}" ${solved||locked&&!picked||aside&&!picked?'disabled':''}>${experimentFigure(n,records,true)}${picked?'<b class="final-claim-look">눌러서 크게 보기</b>':''}</button>`;};
+  const card=(n:number)=>{
+    const picked=locked&&n===look.picked,aside=!solved&&look.aside.includes(n);
+    const state=solved&&n===claim.activity?' is-correct':picked?' is-look':aside?' is-retry':'';
+    const badge=picked?`<b class="final-claim-look">${icon('expand',18)}크게 보기</b>`:'';
+    return `<button type="button" data-claim-card="${n}" class="final-answer final-claim-card${state}" ${solved||(locked||aside)&&!picked?'disabled':''}>${experimentFigure(n,records,true)}${badge}</button>`;
+  };
   const cards=look.zoom&&!solved?`<div class="final-claim-zoom">${experimentFigure(look.picked,records)}<button type="button" class="btn primary" data-claim-zoom-close>다시 고르기</button></div>`
-    :`<div class="final-answer-options final-claim-cards" role="group" aria-label="반박할 내 실험 기록">${claim.cards.map(card).join('')}</div>`;
-  const retry=locked?'<strong>그 사진은 다른 것을 보여 줘.</strong><span>방금 고른 사진을 눌러 크게 본 뒤 다시 골라 줘.</span>':look.aside.length&&!solved?`<strong>${look.zoom?'고른 사진을 크게 봤어.':'다른 사진을 골라 봐.'}</strong><span>${claim.clue}</span>`:'';
+    :`<div class="final-answer-options final-claim-cards" role="group" aria-labelledby="claim-action">${claim.cards.map(card).join('')}</div>`;
+  const title=summary?'나의 자석 탐험 수첩':solved?'도깨비의 말을 바로잡았어!':'도깨비의 틀린 말을 바로잡아 줘!';
+  const hint=locked?'고른 사진을 한 번 더 눌러 크게 봐.'
+    :look.zoom?'이 사진에서 무엇을 알아봤는지 떠올려 봐.'
+    :look.aside.length?claim.clue:'';
+  const prompt=solved||hint
+    ?`<div id="claim-action" class="final-answer-feedback" role="status" data-result="${solved?'correct':'retry'}"><span>${emphasizeScience(solved?claim.why:hint)}</span></div>`
+    :'<h2 id="claim-action">이 말이 틀린 걸 보여 주는 실험을 골라 봐.</h2>';
   const tabs=finalClaims.map((item,i)=>`<button type="button" class="final-bookmark" data-review-page="${i}" aria-current="${!summary&&review.page===i?'step':'false'}" ${!preview&&firstPending>=0&&i>firstPending?'disabled':''}><span aria-hidden="true">${claims[i]===1?'✓':i+1}</span>${item.tab}</button>`).join('');
   const sheet=summary?`
-    <div class="final-review-summary"><span class="final-note-tag">${done?'도깨비의 말 모두 바로잡음':'교사용 미리보기'}</span><h1 tabindex="-1" data-review-heading>내 실험 기록으로 찾은 자석의 비밀</h1>
+    <div class="final-review-summary"><h1 tabindex="-1" data-review-heading>${done?'도깨비의 말을 모두 바로잡았어!':'교사용 미리보기'}</h1>
     <ul>${finalClaims.map((item,i)=>`<li><img src="/assets/quest/resident-${Math.floor((item.activity-1)/2)+1}.webp" alt=""><div><b>${item.tab}</b><p>${emphasizeScience(item.discovery)}</p></div><span aria-label="${claims[i]===1?'내 기록으로 바로잡음':'아직 고르지 않음'}">${claims[i]===1?'✓':'·'}</span></li>`).join('')}</ul>
     <footer><button type="button" class="btn" data-review-page="0">수첩 다시 보기</button><button type="button" class="btn primary" data-restoration="finish" ${!done&&!preview?'disabled':''}>${preview?'축제 미리보기':'도시 축제 열기'} ${icon('spark',22)}</button></footer></div>`:`
-    <div class="final-review-pages final-claim-pages"><aside class="final-experiment-note final-claim-goblin" aria-label="도깨비의 주장"><span class="final-note-tag">도깨비의 주장 ${index+1} / ${total}</span><div class="final-goblin" aria-hidden="true"></div>
-    <div class="final-pencil-rule" data-written="${solved}">${solved?keepPolesTogether(emphasizeScience(claim.discovery)):''}</div></aside>
-    <section class="final-question" aria-labelledby="final-question-title"><span class="final-question-label">도깨비가 이렇게 말했어</span><h1 id="final-question-title" class="final-claim-say" tabindex="-1" data-review-heading>${claim.say}</h1>
-    <p class="final-answer-instruction">틀린 말이라는 걸 보여 줄 내 실험 사진을 골라 줘</p>${cards}
-    <div class="final-answer-feedback" role="status" aria-live="polite" data-result="${solved?'correct':retry?'retry':'waiting'}">${solved?`<strong>맞아! 내 기록이 증거야.</strong><span>${emphasizeScience(claim.why)}</span>`:retry||'<span>내가 직접 해 본 실험 중에서 찾아봐.</span>'}</div>
-    <footer><button type="button" class="btn" data-review-page="${Math.max(0,index-1)}" ${index===0?'disabled':''}>이전 주장</button><button type="button" class="btn primary" data-review-next ${!solved&&!preview?'disabled':''}>${index===total-1?'수첩 완성하기':'다음 주장'} ${icon('arrow',20)}</button></footer></section></div>`;
+    <div class="final-review-pages final-claim-pages">
+      <div class="final-experiment-note final-claim-goblin">
+        <div class="final-claim-bubble" data-corrected="${solved}">
+          <b id="claim-label">${icon(solved?'check':'close',26)}${solved?'바로잡은 말':'틀린 말'}</b>
+          <h1 id="final-question-title" class="final-claim-say" tabindex="-1" data-review-heading aria-labelledby="claim-label final-question-title" aria-describedby="claim-action">${solved?keepPolesTogether(emphasizeScience(claim.discovery)):claim.say}</h1>
+        </div>
+        <div class="final-goblin" aria-hidden="true"></div>
+      </div>
+      <section class="final-question" aria-labelledby="claim-action">
+        ${prompt}${cards}
+        <footer>
+          <button type="button" class="btn" data-review-page="${Math.max(0,index-1)}" ${index===0?'disabled':''}>이전 문제</button>
+          <button type="button" class="btn primary" data-review-next ${!solved&&!preview?'disabled':''}>${index===total-1?'수첩 완성하기':'다음 문제'} ${icon('arrow',20)}</button>
+        </footer>
+      </section>
+    </div>`;
   return {
-    html:`<section class="final-review"><div class="final-notebook"><div class="final-clipboard-clip" aria-hidden="true"></div><header class="final-notebook-heading"><div><span>중앙 광장 · 도깨비의 말 바로잡기</span><strong>나의 자석 탐험 수첩</strong></div><b>${count} / ${total}</b></header><nav class="final-bookmarks" aria-label="도깨비의 주장">${tabs}</nav>${sheet}<div class="final-note-host" aria-hidden="true">${mascot('mili',142,2)}</div></div></section>`,
+    html:`<section class="final-review final-claims" aria-label="나의 자석 탐험 수첩"><div class="final-notebook"><div class="final-clipboard-clip" aria-hidden="true"></div>
+      <header class="final-notebook-heading"><strong>${title}</strong><b aria-label="${total}개 중 ${count}개 완료">${count} / ${total}</b></header>
+      <nav class="final-bookmarks" aria-label="도깨비의 말 바로잡기">${tabs}</nav>${sheet}
+      <div class="final-note-host" aria-hidden="true">${mascot('mili',142,2)}</div></div></section>`,
     bind(c){
       const events=new AbortController(),signal=events.signal;
       const refresh=(focus?:string)=>{c.touch();c.refresh();if(focus&&typeof document!=='undefined')document.querySelector<HTMLElement>(`#final-root ${focus}`)?.focus({preventScroll:true});};
