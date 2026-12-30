@@ -10,7 +10,7 @@ import { bindPlacement } from '../src/manipulation';
 import { bindEditor } from '../src/idea-lab';
 import { emptyIdea } from '../src/idea-model';
 import { glassStains } from '../src/aquarium-glass';
-import { padHints, reachHints, ringHints, sortHints } from '../src/mission-content';
+import { padHints, reachHints, sortHints } from '../src/mission-content';
 import { coaching } from '../src/coach';
 import { answerPrompt, currentPrompt, promptPending } from '../src/inquiry-prompts';
 import { discoveries } from '../src/inquiry-content';
@@ -270,17 +270,26 @@ describe('학생 조작으로 완성하는 탐구', () => {
       expect(m.a.records.at(-1)?.result).not.toMatch(/repel|attract/);
     }
   });
-  it('붙은 두 고리를 뒤집으면 시험 자리로 돌아오고 양쪽 면과 실제 이동을 기록한다',()=>{
-    const m=mount(6);m.place('ring0',{x:68,y:71});m.place('ring1',{x:68,y:56});m.click('check');tick(1);
-    expect(m.a.points.ring1.y).toBeCloseTo(71-17/7.2);
-    // After a wrong test the flip waits for one look at the rings in 3D.
-    m.c.root.querySelector('[data-drag="ring1"]')!.dispatchEvent(new Event('dblclick'));
-    expect(m.a.points.ring1.y).toBeCloseTo(71-17/7.2);expect(m.c.root.querySelector('.mission-feedback')!.textContent).toContain('3D로 돌려 보기');
-    expect(coaching(6,m.a,m.s).focus).toBe('view3d');
-    m.click('view3d');m.c.root.querySelector('[data-drag="ring1"]')!.dispatchEvent(new Event('dblclick'));
-    expect(m.a.points.ring1.y).toBe(56);m.click('check');tick(1);
-    expect(m.a.trials!.find(t=>t.key==='float2')?.objects[1]).toMatchObject({y:53,topPole:'S',bottomPole:'N'});
-    expect(m.a.trials!.find(t=>t.key==='rings-failed0')?.objects[1].y).toBeCloseTo(71-17/7.2);
+  it('윗고리를 한 번 누르면 같은 극이 밀어내고 두 번째에는 다른 극이 끌어당긴다',()=>{
+    const m=mount(6);
+    expect(m.c.root.querySelector('[data-drag="ring0"]')).toBeNull();
+    expect(m.c.root.querySelector('[data-mission="check"]')).toBeNull();
+    expect(m.a.trials?.length||0).toBe(0);
+    const start=m.a.points.ring1.y;
+    m.click('ring-tap');tick(1.5);
+    const lift=m.a.trials![0];
+    expect(lift.key).toBe('float2');
+    expect(lift.objects[0].topPole).toBe(lift.objects[1].bottomPole);
+    expect(lift.initialObjects[1].y).toBe(start);
+    expect(lift.objects[1].y).toBeLessThan(start);
+    expect(missionReady(6,m.a,m.s)).toBe(false);
+    m.click('turn-ring');tick(1.5);
+    const down=m.a.trials![1];
+    expect(down.key).toBe('join2');
+    expect(down.initialObjects[1].y).toBe(lift.objects[1].y);
+    expect(down.objects[0].topPole).not.toBe(down.objects[1].bottomPole);
+    expect(down.objects[1].y).toBe(start);
+    expect(missionReady(6,m.a,m.s)).toBe(true);
   });
   it('수조 연결이 복구되면 이전 거리 실패 안내를 지운다',()=>{
     const m=mount(7);m.place('cleaner',{x:77,y:74});tick(.1);
@@ -724,17 +733,21 @@ describe('반복을 줄인 새 탐구 흐름', () => {
       if(!i){m.a.values.reaction='밀려났어';m.a.points['unknown-magnet']={x:77,y:53};m=reopen(5,m);}
     }
   });
-  it('두 고리를 놓은 배치를 유지하여 띄우기와 붙이기만 비교한다',()=>{
-    let m=short(6);m.place('ring0',{x:68,y:71});m.place('ring1',{x:68,y:56});
-    m.c.root.querySelector('[data-drag="ring1"]')!.dispatchEvent(new Event('dblclick'));
-    m.click('check');tick(1);
-    m=reopen(6,m);m.click('next');expect(m.a.values.round).toBe(2);
-    expect(m.a.points.ring0).toEqual({x:68,y:71});
-    m=reopen(6,m);expect(m.c.root.querySelector('[data-drag="ring2"]')).toBeNull();
-    m.c.root.querySelector('[data-drag="ring1"]')!.dispatchEvent(new Event('dblclick'));
-    m.click('check');tick(1);
+  it('올라간 발판에서 새로 열면 이미 관찰한 기록은 그대로 두고 한 번에 건넌다',()=>{
+    let m=short(6);
+    m.a.values.ringPole0='S';
+    m=reopen(6,m);m.click('turn-ring');tick(1.5);
+    const first=structuredClone(m.a.trials![0]);
+    expect(first.objects[1].bottomPole).toBe('S');
+    // A pupil who already tried lowering the old platform could have a loose upper ring.
+    m.a.values.ringReleased=false;m.a.points.ring1={x:25,y:56};
+    m=reopen(6,m);
+    expect(m.a.points.ring1.y).toBe(first.objects[1].y);
+    m.click('ring-tap');tick(1.5);
+    expect(m.a.trials![0]).toEqual(first);
+    expect(m.a.trials![1].objects[1].bottomPole).toBe('N');
     expect(missionReady(6,m.a,m.s)).toBe(true);
-    expect(m.a.trials?.find(t=>t.key==='join2')?.objects[1].y).toBeCloseTo(71-17/7.2);
+    m=reopen(6,m);expect(m.a.values.platformCrossed).toBe(true);
   });
   it('청소는 기다리기로 통과하지 않고 짧게 쓸어 닦으면 된다',()=>{
     const m=short(7),center=glassStains[0];m.place('cleaner',center);tick(12);
@@ -916,7 +929,10 @@ describe('택배 퍼즐 코스 · 유리벽 보관실',()=>{
   it('새로 시작한 활동 2~8만 퍼즐 코스가 되고, 진행 중이던 활동은 그대로다',()=>{
     const fresh=emptyActivity(), s=freshSave();
     missionView(8,fresh,s);expect(fresh.values.puzzleVersion).toBe(1);
-    for(const n of [2,3,4,5,6,7]){const a=emptyActivity();expect(missionView(n,a,s).html).toContain('puzzle-crisis');expect(a.values.puzzleVersion).toBe(1);}
+    const rings=missionView(6,emptyActivity(),s).html;
+    expect(rings).not.toContain('puzzle-crisis');
+    expect(rings).toContain('turn-ring');
+    for(const n of [2,3,4,5,7]){const a=emptyActivity();expect(missionView(n,a,s).html).toContain('puzzle-crisis');expect(a.values.puzzleVersion).toBe(1);}
     const other=emptyActivity();expect(missionView(1,other,s).html).not.toContain('puzzle-');expect(other.values.puzzleVersion).toBeUndefined();
     const saved=emptyActivity();saved.values={playVersion:4,mechanicsVersion:1,paceVersion:1};
     missionView(8,saved,s);expect(saved.values.puzzleVersion).toBeUndefined();
@@ -1051,20 +1067,16 @@ describe('퍼즐 빗나감과 단계별 단서',()=>{
     expect(m.a.values.puzzleMisses).toBe(2);
   });
 
-  it('활동 6은 같은 배치의 관찰 버튼 연타를 중복으로 세지 않고 뒤집은 뒤 다시 풀 수 있다',()=>{
-    const m=puzzle(6);
-    const placeRings=()=>{m.place('ring0',{x:68,y:71});m.place('ring1',{x:68,y:56});};
-    placeRings();m.click('check');tick(1);
-    expect(m.a.values.puzzleMisses).toBe(1);
-    m.click('check');tick(1);expect(m.a.values.puzzleMisses).toBe(1);
-    placeRings();m.click('check');tick(1);
-    expect(m.a.values.puzzleMisses).toBe(2);
-    expect(feedback(m)).toContain(ringHints[0]);
-    m.click('view3d');m.c.root.querySelector('[data-drag="ring1"]')!.dispatchEvent(new Event('dblclick'));
-    m.click('check');tick(1);
-    expect(m.a.values.done0).toBe(true);
-    expect(m.a.trials!.some(t=>t.key==='float2'&&t.outcome==='success')).toBe(true);
-    expect(m.a.values.puzzleMisses).toBe(2);
+  it('윗고리와 버튼을 연달아 눌러도 한 번만 뒤집고 도중에 나가면 관찰을 만들지 않는다',()=>{
+    let m=puzzle(6);
+    m.click('turn-ring');m.click('ring-tap');tick(.3);
+    expect(m.a.trials?.length||0).toBe(0);
+    m=mount(6,{},m);tick(1.5);
+    expect(m.a.values.platformRaised).toBe(false);
+    m.click('ring-tap');m.click('turn-ring');tick(1.5);
+    expect(m.a.trials!.map(t=>t.key)).toEqual(['float2']);
+    expect(coaching(6,m.a,m.s).focus).toBe('turn-ring');
+    expect(m.a.values.puzzleMisses).toBeUndefined();
   });
 
   it('활동 7은 패드가 떨어진 순간만 세고 다시 붙인 뒤의 이탈에도 단서를 준다',()=>{
@@ -1158,13 +1170,18 @@ describe('승인된 확장 퍼즐 경로',()=>{
     expect(m.a.values.doorPullOpen).toBe(true);expect(missionReady(5,m.a,m.s)).toBe(true);
     expect(m.a.trials!.find(t=>t.key==='door1')!.conditions.facing).not.toBe('S');
   });
-  it('고리를 띄워 승강 발판을 올린 다음 붙여 내리면 두 친구가 건넌다',()=>{
-    let m=expanded(6);m.place('ring0',{x:50,y:71});m.place('ring1',{x:50,y:56});
-    m.click('flip-ring1');m.click('check');tick(1);
+  it('활동 6은 동작 줄이기에서도 별도 관찰이나 3D 없이 두 번 만에 완료한다',()=>{
+    const m=expanded(6);
+    m.s.settings.motion=false;
+    m.click('turn-ring');
     expect(m.a.values.platformRaised).toBe(true);expect(missionReady(6,m.a,m.s)).toBe(false);
-    m=mount(6,{},m);m.click('next');m=mount(6,{},m);
-    m.click('flip-ring1');m.click('check');tick(1);
+    tick(.4);m.click('turn-ring');
     expect(m.a.values.platformCrossed).toBe(true);expect(missionReady(6,m.a,m.s)).toBe(true);
+    expect(puzzleSolved(m.a)).toBe(true);
+    expect(coaching(6,m.a,m.s).focus).toBe('complete');
+    const records=structuredClone(m.a.trials);
+    tick(.5);m.click('turn-ring');tick(.5);m.click('turn-ring');
+    expect(m.a.trials).toEqual(records);
   });
   it('확장 택배는 첫 정차만으로 완료되지 않는다',()=>{
     const m=expanded(8);m.a.values.segment0=true;

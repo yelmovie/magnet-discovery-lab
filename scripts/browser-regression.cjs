@@ -81,7 +81,7 @@ async function experiments(n){
    }
    await action('observations');assert.match(await page.locator('.trial-replay-result').textContent(),/대상 자석/);await page.locator('.modal-close').click();
  }
- if(n===6){for(let r=0;r<3;r++){const count=r?3:2;for(let i=0;i<count;i++)await put('ring'+i,68,71-i*15);if(!r){await mission('check');await wait(750);}const values=(await save()).activities[6].values;for(let i=0;i<count;i++){const desired=r<2&&i===1?'S':'N';if((values['ringPole'+i]||'N')!==desired)await page.locator('.ring-flip').nth(i).click();}await mission('check');await wait(750);if(r<2)await mission('next');}}
+ if(n===6){for(const phase of [1,2]){await mission('turn-ring');await page.locator(`.ring-bench[data-lift="${phase}"]`).waitFor();}}
  if(n===7){
   await put('cleaner',77,74);await wait(100);assert.match(await page.locator('.mission-feedback').textContent(),/너무 멀어/);await put('cleaner',30,48);await wait(150);assert.match(await page.locator('.mission-feedback').textContent(),/다시 연결/);
   for(const [i,target] of [[0,[40,44]],[1,[66,44]],[2,[59,65]]]){

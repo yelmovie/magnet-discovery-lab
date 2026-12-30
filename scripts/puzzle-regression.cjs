@@ -111,13 +111,6 @@ async function misses(n) {
     await drag('sweep-magnet', 66, 43);
     for (let i = 0; i < 2; i++) await drag('material-2', 86, 44);
   }
-  if (n === 6) {
-    for (let i = 0; i < 2; i++) {
-      if(i){await mission('flip-ring0');await mission('flip-ring1');}
-      else{await drag('ring0', 50, 71);await drag('ring1', 50, 56);}
-      await mission('check'); await idle();
-    }
-  }
   if (n === 7) {
     await drag('cleaner', 77, 74); await page.waitForTimeout(800);
     const pad = (await saved()).activities[7].points['inner-pad'];
@@ -126,7 +119,7 @@ async function misses(n) {
   }
   await page.waitForTimeout(800);
   assert.equal((await saved()).activities[n].values.puzzleMisses, 2);
-  const clues = { 3: '따라왔는지 떠올려', 4: '몇 칸인지 눈금', 6: '윗면과 위 고리', 7: '얼마나 벌어졌는지' };
+  const clues = { 3: '따라왔는지 떠올려', 4: '몇 칸인지 눈금', 7: '얼마나 벌어졌는지' };
   assert.match(await page.locator('.mission-feedback').textContent(), new RegExp(clues[n]));
   await shot(`misses-${n}`);
   await page.reload(); await page.locator('[data-action="start"]').click();
@@ -166,15 +159,20 @@ async function mechanisms(viewport){
   assert.equal((await saved()).activities[4].trials.find(t=>t.key==='key-pull').conditions.course,'live-key');
   await shot(`key-${viewport.width}-rescued`);await context.close();
   context=await start(6,viewport);
-  await drag('ring0',50,71);await drag('ring1',50,56);
-  await page.locator('[aria-label="2번 고리 뒤집기"]').click();await mission('check');await idle();await page.waitForTimeout(800);
+  const flip=page.locator('[data-mission="turn-ring"]');
+  assert.equal(await page.locator('[data-drag], [data-mission="check"]').count(),0);
+  await flip.tap();await idle();await page.waitForTimeout(800);
   assert.equal((await saved()).activities[6].values.platformRaised,true);await shot(`platform-${viewport.width}-raised`);
-  await mission('next');await page.locator('[aria-label="2번 고리 뒤집기"]').click();await mission('check');await idle();await page.waitForTimeout(800);
-  assert.equal((await saved()).activities[6].values.platformCrossed,true);
+  await page.reload();await page.locator('[data-action="start"]').tap();
+  await page.locator('.ring-bench[data-lift="1"]').waitFor();
+  await page.locator('[data-mission="ring-tap"]').tap();await idle();await page.waitForTimeout(800);
+  const rings=(await saved()).activities[6];
+  assert.equal(rings.values.platformCrossed,true);
+  assert.deepEqual(rings.trials.map(t=>t.key),['float2','join2']);
   assert.equal(await page.locator('.puzzle-platform .mascot').count(),2);
-  assert.equal(await page.locator('[data-mission="view3d"]').isVisible(),false,'completed controls leave the crossing visible');
+  assert.equal(await page.locator('[data-action="complete"]').isEnabled(),true);
   await shot(`platform-${viewport.width}-crossed`);
-  pass(`${viewport.width}x${viewport.height} key rescue and ring platform work with actual pointer placement`);await context.close();
+  pass(`${viewport.width}x${viewport.height} key rescue and two-tap ring lift work after a reload`);await context.close();
 }
 async function plaza(viewport){
   const context=await start(11,viewport);
@@ -197,7 +195,7 @@ async function plaza(viewport){
     browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }), headless: true });
     // The autoplay demonstration left the activity screens in d69e19f (2026-11-13); autoplay-settings-regression.cjs keeps it gone.
     for (const viewport of [{ width: 1280, height: 800 }, { width: 1024, height: 768 }, { width: 1920, height: 1080 }, { width: 915, height: 412 }]) await door(viewport);
-    for (const n of [3, 6, 7]) await misses(n);
+    for (const n of [3, 7]) await misses(n);
     // New attempts at activity 4 open the live key rescue (drag the magnet to the key, then pull it out); the step-by-step
     // distance bench with 「손 놓고 관찰」 only resumes for old saves, so its observation scenario left this run.
     for (const viewport of [{ width: 1280, height: 800 }, { width: 915, height: 412 }]) await deliveryLabels(viewport);

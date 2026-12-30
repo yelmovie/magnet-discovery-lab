@@ -1,19 +1,12 @@
-import { mascot } from './art';
+import { icon, mascot } from './art';
 import { opposite, type Point, type Pole } from './domain';
 import { type TrialObject } from './trial-records';
-import { distance, ringCount, ringFloating, ringPlaced, ringSlot, ringTray } from './mission-model';
+import { ringFloating, ringProgress } from './mission-model';
 import { playEffect } from './game-audio';
-import { handRelease, afterHandRelease } from './experiment-hand';
 
-import { doorHints, poleHints, ringHints } from './mission-content';
+import { doorHints, poleHints } from './mission-content';
 import { Surface, W, H, pt } from './mission-surface';
 import { currentPrompt } from './inquiry-prompts';
-import { createChoiceLock, type ChoiceLock } from './choice-lock';
-import type { Activity } from './domain';
-
-// After a ring test goes wrong, flipping waits until the rings were turned once in 3D. Kept for this visit only, never saved.
-const ringLocks=new WeakMap<Activity,ChoiceLock>();
-export const ringLook=(a:Activity)=>{let lock=ringLocks.get(a);if(!lock)ringLocks.set(a,lock=createChoiceLock({pick:['flip'],look:['view3d']}));return lock;};
 
 const polarityParts = {
   covered:[2,2,316,108],
@@ -210,166 +203,184 @@ export function poles(v: Surface){
   v.button('door-next',()=>{if(!v.has('doorOpen')||v.a.values.doorIndex===1)return;v.a.values.doorIndex=1;delete v.a.values.doorReady;delete v.a.values.doorMisses;resetTrial();v.refresh();});
   v.button('next',()=>{v.a.values.round=1;delete v.a.values.reaction;v.a.points={};v.refresh();});
 }
-export function rings(v: Surface){
-  const r=Number(v.a.values.round||0),count=ringCount(v.a);
-  const board=v.c.root.querySelector<HTMLElement>('.mission-board')!;
-  let release=v.has('ringReleased')?1:0;
-  const platform=v.a.values.puzzleRevision===2?document.createElement('div'):null;
-  const stage=platform?document.createElement('strong'):null;
-  const toolbar=board.querySelector<HTMLElement>('.ring-toolbar');
-  const check=v.c.root.querySelector<HTMLButtonElement>('[data-mission="check"]');
-  if(platform&&stage){
-    platform.className='puzzle-platform';
-    platform.classList.toggle('no-crossing-motion',!v.s.settings.motion);
-    platform.setAttribute('aria-hidden','true');
-    platform.innerHTML=`<div class="ring-riders">${mascot('mili',64,0)}${mascot('dangi',64,0)}</div><span></span>`;
-    stage.className='ring-stage';
-    board.append(platform,stage);
-  }
-  const pole=(i:number)=>(v.a.values[`ringPole${i}`]||'N') as Pole;
-  const slot=(i:number)=>ringSlot(v.a,i),tray=(i:number)=>ringTray(v.a,i);
-  const center=slot(0).x;
-  const allPlaced=()=>Array.from({length:count},(_,i)=>ringPlaced(v.a,i)).every(Boolean);
-  const ringWidth=166,ringHeight=75;
-  // Stacked rings share the same projected top ellipse. Only the side wall separates their centres.
-  const wall=17,contactSpacing=wall/H*100,floatSpacing=18;
-  const standHeight=count===2?330:398;
-  const stand=pt(center,slot(0).y-(standHeight*.27-wall/2)/H*100);
-  const landingY=slot(0).y-(count-1)*contactSpacing-5;
-  const drawStand=()=>{
-    if(polarityPart(v,'stand',stand,standHeight*.67,standHeight))return;
-    const g=v.ctx,x=stand.x*W/100,y=stand.y*H/100;
-    g.fillStyle='#92693f';g.beginPath();g.ellipse(x,y+standHeight*.27,82,19,0,0,Math.PI*2);g.fill();
-    g.fillStyle='#b99b50';g.fillRect(x-5,y-standHeight/2,10,standHeight*.77);
-  };
-  const positions=()=>{
-    let y=slot(0).y;
-    return Object.fromEntries(Array.from({length:count},(_,i)=>{
-      if(i)y-=ringFloating(pole(i-1),pole(i))?floatSpacing:contactSpacing;
-      return [`ring${i}`,pt(center,y)];
-    }));
-  };
-  const snapshot=():TrialObject[]=>Array.from({length:count},(_,i)=>({id:`ring${i}`,...v.p(`ring${i}`,tray(i)),topPole:pole(i),bottomPole:opposite(pole(i))}));
-  const look=ringLook(v.a);
-  const flipRing=(i:number)=>{
-    if(v.animating||platform&&v.has(`done${r}`))return;
-    if(look.press('flip')==='block')return v.tell('「3D로 돌려 보기」에서 위아래로 마주 보는 두 면을 먼저 살펴봐.');
-    v.a.values[`ringPole${i}`]=opposite(pole(i));
-    if(platform&&r===2)v.a.values.ringLoweringChanged=true;
-    release=0;
-    if(v.has('ringReleased')){
-      for(let j=0;j<count;j++)v.set(`ring${j}`,slot(j));
-      v.a.values.ringReleased=false;
-      v.tell(platform?'':'고리를 뒤집었어. 손을 떼고 마주 보는 두 면을 관찰해 봐.');
+
+export function ringControls(){
+  return `<div class="puzzle-platform" aria-hidden="true">${mascot('mili',84,0)}${mascot('dangi',84,0)}</div>
+    <div class="ring-result" aria-live="polite" aria-atomic="true"></div>
+    <button type="button" class="ring-touch" data-mission="ring-tap" aria-label="윗고리를 눌러 뒤집기" tabindex="-1"></button>
+    <button type="button" class="ring-turn" data-mission="turn-ring">${icon('reset',29)}<span>윗고리 뒤집기</span></button>
+    <button type="button" class="ring-inspect" data-mission="view3d" aria-label="고리자석을 3D로 돌려 보기">${icon('eye',22)}3D 보기</button>`;
+}
+
+// In the side view the rims overlap. At contact the centres differ by one wall thickness.
+const lowerY=71, highY=52, lowY=lowerY-21/H*100, deckOffset=7.2;
+const postX=W/2;
+const poleColor=(pole:Pole)=>pole==='N'?'#ce342a':'#1856b0';
+
+function drawBridge(v:Surface, upperY:number, lower:Pole, upper:Pole, crossed:boolean){
+  const g=v.ctx,top=upperY*H/100,base=lowerY*H/100;
+  const deck=(x:number,level:number,width:number,lift=false)=>{
+    const y=(level-deckOffset)*H/100;
+    g.save();
+    g.lineWidth=3;g.strokeStyle='#663f27';
+    const rail=g.createLinearGradient(0,y,0,y+20);
+    rail.addColorStop(0,lift?'#9aefe4':'#ffe6a8');
+    rail.addColorStop(.45,lift?'#49b3a9':'#de9a51');
+    rail.addColorStop(.5,lift?'#247971':'#ac6636');
+    rail.addColorStop(1,lift?'#165a57':'#7d4527');
+    g.fillStyle=rail;g.beginPath();g.roundRect(x,y,width,19,6);g.fill();g.stroke();
+    for(const cx of [x+14,x+width-14]){
+      g.beginPath();g.arc(cx,y+9,4,0,Math.PI*2);g.fillStyle='#ffdc7d';g.fill();
     }
-    playEffect('compare',v.s.settings);v.draw();v.c.touch();v.c.meta();
-  };
-  const drawRing=(i:number)=>{
-    const q=v.p(`ring${i}`,tray(i)),top=pole(i),bottom=opposite(top);
-    const g=v.ctx,x=q.x*W/100,y=q.y*H/100;
-    if(!polarityPart(v,top==='N'?'north':'south',q,ringWidth,ringHeight)){
-      const topColor=top==='N'?'#c7483b':'#316e9c',bottomColor=top==='N'?'#316e9c':'#c7483b';
-      const radius=(ringHeight-wall)/2;
-      g.fillStyle=bottomColor;g.beginPath();g.ellipse(x,y+wall/2,ringWidth/2,radius,0,0,Math.PI*2);g.fill();g.fillRect(x-ringWidth/2,y-wall/2,ringWidth,wall);
-      g.fillStyle=topColor;g.beginPath();g.ellipse(x,y-wall/2,ringWidth/2,radius,0,0,Math.PI*2);g.fill();
-      g.fillStyle='#544634';g.beginPath();g.ellipse(x,y-wall/2,19,7,0,0,Math.PI*2);g.fill();
-    }
-    // The peg crosses in front of the back rim and disappears behind the front of the hole.
-    if(Math.abs(q.x-stand.x)<1){
-      g.save();g.beginPath();g.rect(x-12,y-ringHeight/2,24,ringHeight*.44);g.clip();drawStand();g.restore();
-    }
-    g.save();g.font='bold 21px "NanumSquareNeo",sans-serif';g.textBaseline='middle';g.textAlign='center';g.fillStyle='#fff';g.strokeStyle='#233b46';g.lineWidth=3;
-    const lowerLabelX=platform&&v.has('ringReleased')&&i%2===0?49:21;
-    for(const [label,dx,dy] of [[top,-49,-16],[bottom,lowerLabelX,28]] as const){g.strokeText(label,x+dx,y+dy);g.fillText(label,x+dx,y+dy);}
     g.restore();
-    if(platform&&!v.has('ringReleased')&&!v.animating)v.label(`${i+1}번`,pt(q.x-9.5,q.y),true);
-    else if(!platform&&Math.abs(q.x-center)>6)v.label(`${i+1}번 고리`,pt(q.x,q.y-9),true);
   };
-  // Recalculate released geometry for activities saved with the previous artwork.
-  if(v.has('ringReleased'))for(const [id,p] of Object.entries(positions()))v.set(id,p);
+  // Upper landing, lift and lower landing share their edges and meet at the same height.
+  g.save();
+  deck(200,highY,310);
+  deck(770,lowY,310);
+  const ground=(lowY-deckOffset)*H/100;
+  g.strokeStyle='#79572b';g.lineWidth=7;g.beginPath();g.moveTo(1035,ground);g.lineTo(1035,ground-105);g.stroke();
+  g.fillStyle=crossed?'#129171':'#ea8932';g.strokeStyle='#fff5c7';g.lineWidth=3;
+  g.beginPath();g.moveTo(1035,ground-103);g.lineTo(1092,ground-80);g.lineTo(1035,ground-58);g.closePath();g.fill();g.stroke();
+  if(crossed){
+    g.fillStyle='#fff';g.font='bold 25px sans-serif';g.fillText('✓',1041,ground-72);
+  }
+  const stand=pt(50,lowerY-11);
+  const drawStand=()=>{
+    if(!polarityPart(v,'stand',stand,228,332)){
+      g.fillStyle='#92693f';g.beginPath();g.ellipse(postX,base+49,100,23,0,0,Math.PI*2);g.fill();
+      g.fillStyle='#bc9044';g.fillRect(postX-10,base-230,20,269);
+    }
+  };
+  drawStand();
+  for(const [y,pole] of [[base,lower],[top,upper]] as const){
+    if(!polarityPart(v,pole==='N'?'north':'south',pt(50,y/H*100),208,94)){
+      for(const [dy,face] of [[10,opposite(pole)],[-10,pole]] as const){
+        g.fillStyle=poleColor(face);g.beginPath();
+        g.ellipse(postX,y+dy,104,36,0,0,Math.PI*2);
+        g.ellipse(postX,y+dy,54,17,0,0,Math.PI*2);g.fill('evenodd');
+      }
+    }
+    g.save();g.beginPath();g.rect(postX-14,y-48,28,42);g.clip();drawStand();g.restore();
+  }
+  // Keep the two labels legible even when the faces touch. Point to the inner rims only.
+  function face(p:Pole,cy:number,tip:number){
+    const x=470,color=poleColor(p);
+    g.lineCap='round';g.beginPath();g.moveTo(x,cy);g.lineTo(511,cy);g.lineTo(549,tip);g.lineTo(567,tip);
+    g.strokeStyle='#fffbed';g.lineWidth=9;g.stroke();g.strokeStyle=color;g.lineWidth=5;g.stroke();
+    g.fillStyle=color;g.beginPath();g.arc(x,cy,25,0,Math.PI*2);g.fill();
+    g.lineWidth=4;g.strokeStyle='#fffbed';g.stroke();
+    g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';
+    g.font='bold 32px "NanumSquareNeo",sans-serif';g.fillText(p,x,cy+1);
+  }
+  const upperLabel=Math.min(top+21,base-70),lowerLabel=base+34;
+  face(opposite(upper),upperLabel,top+19);
+  face(lower,lowerLabel,base+15);
+  // The arrows compare the forces at both faces, including the fixed lower magnet.
+  if(crossed||v.animating||ringFloating(lower,upper)){
+    const sign=ringFloating(lower,upper)?1:-1;
+    const mid=(upperLabel+lowerLabel)/2;
+    for(const dir of [-1,1]){
+      const tip=mid+dir*(sign===1?22:5);
+      const tail=tip-dir*sign*(sign===1?17:15);
+      const wing=tip-dir*sign*8;
+      g.beginPath();g.moveTo(470,tail);g.lineTo(470,tip);
+      g.moveTo(462,wing);g.lineTo(470,tip);g.lineTo(478,wing);
+      g.lineJoin='round';g.strokeStyle='#fffbed';g.lineWidth=9;g.stroke();
+      g.strokeStyle='#155d56';g.lineWidth=4.5;g.stroke();
+    }
+  }
+  deck(510,upperY,260,true);
+  g.restore();
+}
+
+export function rings(v:Surface){
+  const a=v.a,board=v.c.root.querySelector<HTMLElement>('.mission-board')!;
+  const flip=v.c.root.querySelector<HTMLButtonElement>('[data-mission="turn-ring"]')!;
+  const tap=v.c.root.querySelector<HTMLButtonElement>('[data-mission="ring-tap"]')!;
+  const riders=board.querySelector<HTMLElement>('.puzzle-platform');
+  const result=board.querySelector<HTMLElement>('.ring-result');
+  const caption=flip.querySelector('span');
+  const lower:Pole=a.values.ringPole0==='S'?'S':'N';
+  let phase=ringProgress(a),upper:Pole=phase===1?opposite(lower):lower;
+  let y=phase===1?highY:lowY,riderX=[28,50,71][phase],riderY=phase===0?highY:y;
+  const storePosition=()=>{
+    v.set('ring0',pt(50,lowerY));v.set('ring1',pt(50,y));
+    Object.assign(a.values,{ringPole0:lower,ringPole1:upper,ringReleased:true,
+      platformRaised:phase>0,platformCrossed:phase===2,round:phase?2:0,done0:phase>0,done2:phase===2});
+  };
+  const snapshot=():TrialObject[]=>[lower,upper].map((p,i)=>({
+    id:'ring'+i,...a.points['ring'+i],topPole:p,bottomPole:opposite(p)
+  }));
+  // Only the live apparatus moves on resume. Earlier trials and the student's other work stay intact.
+  storePosition();
+  const messages=['마주 보는 극','같은 극끼리\n밀어내!','다른 극끼리\n끌어당겨!'];
+  const motion=v.s.settings.motion&&!(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if(!motion)board.classList.add('still-rings');
+  const update=()=>{
+    board.dataset.lift=String(phase);
+    if(caption)caption.textContent=['윗고리 뒤집기','한 번 더 뒤집기','다시 해 보기'][phase];
+    if(result)result.textContent=messages[phase];
+    flip.setAttribute('aria-label',(caption?.textContent??'윗고리 뒤집기')+'. 마주 보는 극은 '+opposite(upper)+'극과 '+lower+'극');
+    tap.setAttribute('aria-label',phase===2?'윗고리 다시 뒤집기':'윗고리 뒤집기');
+  };
+  update();
   v.draw=()=>{
     v.base();
-    if(platform&&stage){
-      const crossed=v.has('platformCrossed');
-      const upper=v.p(`ring${count-1}`,tray(count-1));
-      const g=v.ctx,x=W*.602,y=landingY*H/100,width=W*.192;
-      g.save();
-      g.fillStyle='#956b40';g.fillRect(x+width*.82,y,21,((81-landingY)/100)*H);
-      g.fillStyle='#d4aa6c';g.strokeStyle='#765332';g.lineWidth=3;g.beginPath();g.roundRect(x,y-1,width,13,4);g.fill();g.stroke();g.restore();
-      if(!crossed)v.label('건너편 길',pt(72,landingY-4),true);
-      platform.classList.toggle('is-crossed',crossed);
-      platform.style.left=`${center}%`;
-      platform.style.top=`${crossed?landingY:Math.abs(upper.x-center)<7?upper.y-5:slot(count-1).y-5}%`;
-      const title=crossed?'두 친구가 건넜어!':r<2?'발판 올리기':'발판 내리기';
-      if(stage.textContent!==title)stage.textContent=title;
-      if(toolbar)toolbar.hidden=crossed;
-      if(check)check.disabled=v.has('ringReleased')||!allPlaced();
-      if(crossed)board.querySelectorAll<HTMLButtonElement>('[data-drag]').forEach(button=>{button.hidden=true;});
+    drawBridge(v,y,lower,upper,phase===2);
+    tap.style.top=y+'%';
+    if(riders){
+      riders.style.left=riderX+'%';
+      riders.style.top=(riderY-deckOffset)+'%';
     }
-    v.c.root.querySelectorAll<HTMLButtonElement>('[data-mission^="flip-ring"], .ring-flip').forEach(button=>{button.disabled=look.locked;});
-    drawStand();
-    if(!v.has('ringReleased')&&!v.animating){
-      for(let i=0;i<count;i++)if(distance(v.p(`ring${i}`,tray(i)),slot(i))>2){
-        v.target(slot(i),'',ringWidth+8,62);
-        if(platform)v.label(`${i+1}번`,pt(center-9.5,slot(i).y),true);
-      }
-    }
-    for(let i=0;i<count;i++)drawRing(i);
-    const upper=v.p(`ring${count-1}`,tray(count-1));
-    if(!v.has('platformCrossed')&&(Math.abs(upper.x-center)<7||v.animating||v.has('ringReleased'))){
-      if(!platform||v.animating||!v.has('ringReleased'))v.hand(pt(center+6,(platform?upper.y:slot(count-1).y)-1),release,'고리',!platform);
-      else v.c.root.dataset.handState='released';
-    }
-    if(v.has('ringReleased')){
-      const floating=Array.from({length:count-1},(_,i)=>ringFloating(pole(i),pole(i+1)));
-      const message=floating.every(Boolean)?'같은 극끼리 밀어내서 떠 있어':floating.some(Boolean)?'마주 보는 극에 따라 간격이 달라':'다른 극끼리 끌어당겨 붙었어';
-      if(!platform||v.has(`done${r}`))v.label(message,pt(platform?26:36,52),true);
-    }
-    if(!platform)v.label(r<2?`${count}개 고리를 서로 떨어져 있게!`:`${count}개 고리를 서로 붙게!`,pt(50,29),true);
   };
-  for(let i=0;i<count&&!v.has('platformCrossed');i++){
-    v.drag(`ring${i}`,tray(i),p=>{
-      v.a.values.ringReleased=false;release=0;
-      if(platform?ringPlaced(v.a,i):distance(p,slot(i))<11)v.set(`ring${i}`,slot(i));
-      if(platform)v.tell('');
-      v.draw();
-    },()=>{
-      if(platform&&v.has('ringReleased'))for(let j=0;j<count;j++)if(j!==i)v.set(`ring${j}`,slot(j));
-      v.a.values.ringReleased=false;release=0;
-    });
-    const b=v.c.root.querySelector<HTMLElement>(`[data-drag="ring${i}"]`);b?.addEventListener('dblclick',()=>flipRing(i));
-    if(platform){v.button(`flip-ring${i}`,()=>flipRing(i));continue;}
-    const flip=document.createElement('button');flip.className='ring-flip';flip.textContent=`${i+1}번 뒤집기`;flip.setAttribute('aria-label',`${i+1}번 고리 뒤집기`);flip.style.left=`${tray(i).x}%`;flip.style.top='84%';flip.addEventListener('click',()=>flipRing(i));v.c.root.querySelector('.mission-board')!.append(flip);
-  }
-  v.button('check',()=>{
-    if(v.animating)return;
-    if(v.has('ringReleased'))return v.tell('고리를 뒤집어 마주 보는 극을 바꿔 봐.');
-    if(!allPlaced())return v.tell(`고리를 아래부터 ${count===2?'1, 2':'1, 2, 3'}번 순서로 점선에 놓아 줘.`);
-    const initial=snapshot(),targets=positions();
-    const restoreFocus=platform&&document.activeElement===check;
-    const pairs=Array.from({length:count-1},(_,i)=>ringFloating(pole(i),pole(i+1)));
-    const correct=pairs.every(floats=>floats===(r<2)),allFloat=pairs.every(Boolean);
-    v.settle(targets,()=>{
-      v.a.values.ringReleased=true;release=1;
-      const trial=v.proof(correct?(v.compact&&r===2?'join2':['float2','float3','join3'][r]):`rings-failed${r}`,r<2?`${count}개 고리 띄우기`:`${count}개 고리 붙이기`,correct?'success':'failure');
-      trial.initialObjects=initial;trial.objects=snapshot();
-      playEffect(allFloat?'compare':'snap',v.s.settings);
-      if(!correct){
-        look.press('flip',{missed:true});
-        const wrong=r<2?'다른 극이 마주 본 고리가 붙었어. 「3D로 돌려 보기」에서 마주 보는 두 면을 살펴본 뒤 뒤집어 봐.':'같은 극이 마주 본 고리가 떠 있어. 「3D로 돌려 보기」에서 마주 보는 두 면을 살펴본 뒤 뒤집어 봐.';
-        if(v.a.values.puzzleVersion===1)v.miss(wrong,ringHints);else v.tell(wrong);v.draw();return;
+  let last=-Infinity;
+  const turn=()=>{
+    if(v.animating||performance.now()-last<300)return;
+    last=performance.now();
+    const keyboard=document.activeElement===flip;
+    const replay=ringProgress(a)===2;
+    const start=y;
+    upper=opposite(upper);
+    const rise=ringFloating(lower,upper),target=rise?highY:lowY;
+    // Record each trial starting just after the flip, before the magnets move.
+    const initial=snapshot();
+    if(phase===2){phase=0;riderX=28;riderY=highY;board.dataset.lift='0';}
+    if(result)result.textContent=messages[rise?1:2];
+    playEffect('compare',v.s.settings);
+    // Keep partial positions out of the save. The lift stops before the friends jump across.
+    const finish=()=>{
+      y=target;riderX=rise?50:71;riderY=target;phase=rise?1:2;
+      if(!replay){
+        storePosition();
+        const trial=v.proof(rise?'float2':'join2',rise?'같은 극이 마주 볼 때':'다른 극이 마주 볼 때','success',
+          {lowerFace:lower,upperFace:opposite(upper)});
+        trial.initialObjects=initial;trial.objects=snapshot();
+        v.mark(rise?'done0':'done2','고리자석 관찰',rise?'같은 극이 서로 밀어내서 윗고리가 떴어.':'다른 극이 서로 끌어당겨서 두 고리가 붙었어.');
       }
-      if(platform)v.a.values[r<2?'platformRaised':'platformCrossed']=true;
-      v.mark(`done${r}`,'고리 배치 문제 해결',r<2?'같은 극이 마주 보자 고리가 밀려 떠올랐어.':'다른 극이 마주 보자 두 면이 맞닿았어.');
-      if(platform&&r===2){
-        v.tell('');v.draw();
-        if(restoreFocus)v.c.root.closest('.quest-activity')?.querySelector<HTMLButtonElement>('[data-action="complete"]:enabled')?.focus({preventScroll:true});
-      }else{
-        v.refresh();
-        if(restoreFocus)document.querySelector<HTMLButtonElement>('.ring-bench [data-mission="next"]')?.focus({preventScroll:true});
+      update();v.draw();
+      playEffect(rise?'snap':'success',v.s.settings);
+      if(keyboard){
+        const next=rise?flip:v.c.root.closest('.quest-activity')?.querySelector<HTMLButtonElement>('[data-action="complete"]:enabled');
+        next?.focus({preventScroll:true});
       }
-    },t=>{release=handRelease(t);const motion=afterHandRelease(t);return allFloat?1-Math.exp(-5*motion)*Math.cos(6*motion)*(1-motion):Math.min(1,(motion/.78)**2);},900);
+    };
+    const animate=(t:number)=>{
+      const move=Math.min(1,t/.59),jump=Math.max(0,(t-.59)/.41);
+      const k=rise?1-Math.cos(5.5*move)*(1-move)**3:move**2;
+      y=start+(target-start)*k;
+      riderX=(rise?28:50)+(rise?22:21)*jump;
+      riderY=(rise?highY:y)-20*jump*(1-jump);
+      return t;
+    };
+    if(!motion)finish();
+    else v.settle({},finish,animate,1150);
+  };
+  v.button('ring-tap',turn);
+  v.button('turn-ring',turn);
+  v.button('view3d',()=>{
+    if(!v.animating)v.c.root.dispatchEvent(new CustomEvent('open-3d',{bubbles:true,detail:{
+      kind:'rings',released:true,rings:[lower,upper].map(top=>({top,onPole:true}))
+    }}));
   });
-  v.button('next',()=>{v.a.values.round=v.compact?2:r+1;v.a.values.ringReleased=false;if(v.compact){for(let i=0;i<count;i++)v.set(`ring${i}`,slot(i));}else v.a.points={};v.refresh();});
-  v.button('view3d',()=>{if(look.press('view3d')==='open'){v.tell('이제 고리를 뒤집어 다시 시험해 봐.');v.draw();v.c.meta();}v.c.root.dispatchEvent(new CustomEvent('open-3d',{bubbles:true,detail:{kind:'rings',released:v.has('ringReleased'),rings:Array.from({length:count},(_,i)=>({top:pole(i),onPole:v.has('ringReleased')||ringPlaced(v.a,i)}))}}));});
 }

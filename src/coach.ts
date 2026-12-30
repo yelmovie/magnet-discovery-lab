@@ -2,11 +2,10 @@ import { ready, type Activity, type Save } from './domain';
 import { materialClassified, sortingSpecimens } from './material-sorting';
 import { keyRescueText, shakePrompt } from './mission-content';
 import { inquiryPhase } from './inquiry-model';
-import { deliveryRoute, distance, cellLabel, clearanceCells, nearRulerMark, missionReady, paperGapMiddle, puzzleHint, ringCount, ringFloating, ringPlaced, padReach } from './mission-model';
+import { deliveryRoute, distance, cellLabel, clearanceCells, nearRulerMark, missionReady, paperGapMiddle, puzzleHint, padReach } from './mission-model';
 import { magnetInstalled, mailbox } from './mailbox';
 import { nextMailboxPart, mailboxParts, partKey, partInstalled } from './mailbox-assembly';
 import { currentPrompt } from './inquiry-prompts';
-import { ringLook } from './missions-poles';
 import { lastMaterial } from './missions-force';
 import { reflectionLocked } from './inquiry';
 
@@ -138,30 +137,12 @@ export function coaching(n: number, a: Activity, s: Save): Coaching {
       clues = ['한 번 관찰한 뒤부터 스티커를 붙이거나 바꿀 수 있어. 붙였으면 반대 극으로도 확인해.', '앞 실험과 비교해 움직임이 달라진 것은 어느 쪽이었는지 봐.']; break;
     }
     case 6:
-      total = 3; done = [0, 1, 2].filter(i => f(`done${i}`)).length;
-      if(paced){total=2;done=[0,2].filter(i=>f(`done${i}`)).length;}
-      action = r < 2 ? '고리를 뒤집어 기둥에 놓고, 손을 떼어 띄워 봐' : paced?'이번에는 위 고리를 뒤집어 두 고리를 붙여 봐':'이번에는 세 고리가 서로 붙도록 배치해'; focus = paced&&r===2?'ring1':'ring0';
-      if(ringLook(a).locked){action='「3D로 돌려 보기」에서 위아래로 마주 보는 두 면을 먼저 살펴봐';focus='view3d';}
-      else if(a.values.puzzleRevision===2){
-        const count=ringCount(a),unplaced=Array.from({length:count},(_,i)=>i).find(i=>!ringPlaced(a,i));
-        if(f('ringReleased')){
-          action=r<2?'고리가 붙었어. 고리 하나를 뒤집어 다시 시험해 봐.':'발판이 아직 떠 있어. 고리 하나를 뒤집어 다시 시험해 봐.';
-          focus='고리 뒤집기';
-        }else if(unplaced!==undefined){
-          action=`${unplaced+1}번 고리를 기둥의 같은 번호 점선에 놓아 줘.`;focus=`ring${unplaced}`;
-        }else if(r===2&&!f('ringLoweringChanged')){
-          action='발판을 내리려면 어떤 극이 마주 봐야 할까? 고리를 뒤집어 봐.';focus='고리 뒤집기';
-        }else{
-          action=r<2?'‘손 떼고 관찰’을 눌러 고리가 어떻게 움직이는지 봐.':'‘손 떼고 관찰’을 눌러 발판이 건너편 길과 이어지는지 봐.';focus='check';
-        }
-      }else if(paced){
-        const unplaced=[0,1].find(i=>!ringPlaced(a,i));
-        if(!f('ringReleased')&&unplaced!==undefined){action=`${unplaced+1}번 고리를 기둥의 ${unplaced===0?'아래':'위'} 점선에 놓아 줘`;focus=`ring${unplaced}`;}
-        else if(f('ringReleased')){action=r===2&&f('platformRaised')?'발판이 떠 있어. 2번 뒤집기를 누른 뒤 손 놓고 고리 관찰을 눌러 줘':'2번 뒤집기로 마주 보는 극을 바꾸고 다시 관찰해 봐';focus='2번 고리 뒤집기';}
-        else if(r===2&&ringFloating(a.values.ringPole0==='S'?'S':'N',a.values.ringPole1==='S'?'S':'N')){action='발판을 내리려면 2번 뒤집기로 다른 극이 마주 보게 해 줘';focus='2번 고리 뒤집기';}
-        else{action=r===2&&f('platformRaised')?'손 놓고 고리 관찰을 눌러 발판이 내려가는지 봐':'고리를 놓았어! 손을 떼고 고리 관찰 버튼을 눌러 봐';focus='check';}
-      }
-      clues = ['아래 고리의 윗면과 위 고리의 아랫면이 마주 봐.', '같은 고리에서 한 면을 바꿔 보고, 고리 사이 간격과 앞의 모습을 비교해.']; break;
+      total=2;
+      done=f('platformCrossed')?2:f('platformRaised')?1:0;
+      focus='turn-ring';
+      action=done?'윗고리를 한 번 더 뒤집어 봐.':'윗고리를 눌러 봐. 발판이 어떻게 움직일까?';
+      clues=['마주 보는 두 면의 글자를 봐.', '윗고리를 뒤집기 전과 뒤에 두 고리 사이의 틈이 어떻게 달라졌어?'];
+      break;
     case 7:
       total = 3; done = [0, 1, 2].filter(i => f(`clean${i}`)).length;
       action = paced?'빨간 손잡이로 얼룩을 쓸어 봐. 물속 패드가 따라와!':'빨간 손잡이를 얼룩 위에서 천천히 좌우로 움직여 봐'; focus = 'cleaner';
@@ -203,7 +184,6 @@ export function coaching(n: number, a: Activity, s: Save): Coaching {
       if(focus==='release')action='열쇠 움직임 관찰 버튼을 눌러 결과를 살펴봐';
     }
     if(n===5&&f('doorOpen')&&!a.values.doorIndex&&!f('doorPullOpen')){action='첫 문이 열렸어! 당겨 여는 다음 문으로 가자';focus='door-next';}
-    if(n===6&&r<2&&(paced||r===1)&&f(`done${r}`)&&f('platformRaised')){action='친구들이 발판에 올라탔어! 이제 건너편 길과 이어 줘.';focus='next';}
     if(n===8){total=2;done=[0,1].filter(i=>f(`segment${i}`)).length;if(r===0&&f('segment0')){action='정차 완료! 유리벽 너머로 배달하자';focus='delivery-next';}else if(missionReady(n,a,s)&&inquiryPhase(a)==='experiment'){action='배달 완료! 개념 영상으로 방금 본 힘을 살펴보자';focus='complete';}}
   }
   // The door phase follows a finished pole test, so it must win over the generic "observed" line above.

@@ -86,7 +86,8 @@ async function touchMatrix(size){
  await page.waitForFunction(()=>!document.querySelector('#experiment-root').inert);
  const poleState=await current(5),bar=poleState.points['unknown-magnet'];assert.equal(poleState.values.test0N,true);
  await dragPiece('stickerS',bar.x-5.5,bar.y);await dragPiece('stickerN',bar.x+5.5,bar.y);assert.equal((await current(5)).values.solved0,true);
- await show({n:6});await dragPiece('ring0',68,71,true);await dragPiece('ring1',68,56,true);await page.locator('.ring-flip').nth(1).tap();await page.locator('[data-mission="check"]').tap();assert.equal((await current(6)).values.done0,true);
+ await show({n:6});await page.locator('[data-mission="ring-tap"]').tap();await page.locator('.ring-bench[data-lift="1"]').waitFor();assert.equal((await current(6)).values.done0,true);
+ await page.locator('[data-mission="turn-ring"]').tap();await page.locator('.ring-bench[data-lift="2"]').waitFor();assert.equal((await current(6)).values.platformCrossed,true);
  await show({n:7});await dragPiece('cleaner',35,47,true);assert.ok(Math.abs((await current(7)).points.cleaner.x-35)<1);
  await show({n:8});await dragPiece('controller',38,59,true);await page.waitForTimeout(200);assert.ok(Number((await current(8)).values.car)>27);
  // Rotate during a real touch: the old gesture cannot place the piece, and a new drag still works.

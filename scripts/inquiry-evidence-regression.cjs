@@ -172,11 +172,19 @@ async function regressions(){
   }
   { // 고리 뒤집기 뒤 위치
     const {context,page:p}=await open();await resume(p,at(6));
-    await put(p,'ring0',50,71);await put(p,'ring1',50,56);await settled(p);
-    const before=(await save(p)).activities[6].points;await p.locator('.ring-flip').nth(1).click();await settled(p);const after=(await save(p)).activities[6].points;
-    assert.deepEqual([before.ring0,before.ring1],[{x:50,y:71},{x:50,y:56}],'고리가 중앙 기둥에 놓임');
-    assert.deepEqual([after.ring0,after.ring1],[before.ring0,before.ring1],'뒤집어도 기둥 위치 유지');await shot(p,'ring-flip');
-    pass('회귀: 고리 뒤집기 후 위치 유지',{ring1:after.ring1});await context.close();
+    for(const phase of [1,2]){
+      await p.locator('[data-mission="turn-ring"]').click();
+      await p.locator(`.ring-bench[data-lift="${phase}"]`).waitFor();await settled(p);
+    }
+    const [up,down]=(await save(p)).activities[6].trials;
+    for(const t of [up,down]){
+      assert.deepEqual(t.objects[0],t.initialObjects[0],'아랫고리는 고정');
+      assert.equal(t.objects[1].x,t.initialObjects[1].x);
+      assert.equal(t.objects[1].bottomPole===t.objects[0].topPole,t===up);
+      assert.equal(t.objects[1].y<t.initialObjects[1].y,t===up);
+    }
+    await shot(p,'ring-flip');
+    pass('회귀: 마주 보는 극과 윗고리의 이동 방향 일치',{up:up.objects,down:down.objects});await context.close();
   }
   { // 분류한 철못이 다음 입력을 가리는지
     const {context,page:p}=await open();await resume(p,at(3));

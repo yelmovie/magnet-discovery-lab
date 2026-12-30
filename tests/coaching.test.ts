@@ -138,11 +138,11 @@ describe('짧은 탐구 흐름의 안내',()=>{
     a.values.label0S=true;expect(coaching(5,a,s).focus).toBe('flip');
     a.values.probePole='S';expect(coaching(5,a,s)).toMatchObject({focus:'probe',action:expect.stringContaining('N극을 오른쪽 점선에')});
   });
-  it('고리는 아래부터 놓고 관찰하며 결과를 본 뒤 뒤집게 안내한다',()=>{
-    const a=paced(),s=freshSave();expect(coaching(6,a,s).focus).toBe('ring0');
-    a.points.ring0={x:68,y:71};expect(coaching(6,a,s).focus).toBe('ring1');
-    a.points.ring1={x:68,y:56};expect(coaching(6,a,s).focus).toBe('check');
-    a.values.ringReleased=true;a.points.ring1={x:68,y:65};expect(coaching(6,a,s).focus).toBe('2번 고리 뒤집기');
+  it('고리는 같은 조작을 두 번 안내하고 배치나 관찰 버튼을 찾게 하지 않는다',()=>{
+    const a=paced(),s=freshSave();expect(coaching(6,a,s).focus).toBe('turn-ring');
+    a.values.platformRaised=true;a.values.done0=true;a.values.round=2;
+    expect(coaching(6,a,s)).toMatchObject({focus:'turn-ring',done:1,total:2});
+    expect(coaching(6,a,s).action).toContain('한 번 더');
   });
   it('청소 연결이 끊기면 같은 청소 지시 대신 패드와 다시 연결하도록 안내한다',()=>{
     const a=paced();a.points.cleaner={x:77,y:47};a.points['inner-pad']={x:29,y:48};

@@ -120,7 +120,7 @@ async function experiments(n) {
   if(n===8){await page.locator('[data-mission="view-bench"]').click();await page.locator('[data-drag="controller"]').waitFor();}
   await bounds(n);
   // Puzzle courses open with an emergency card that the learner dismisses once.
-  if(n>=3&&n<=8){await page.locator('[data-mission="crisis-go"]').click();assert.equal(await page.locator('.puzzle-crisis').count(),0,'emergency card closes');}
+  if(n>=3&&n<=8&&n!==6){await page.locator('[data-mission="crisis-go"]').click();assert.equal(await page.locator('.puzzle-crisis').count(),0,'emergency card closes');}
   if(n===2)await quickRepair();
   if(n===3){
     for(const [index,x,y,magnetic] of [[0,36,42,true],[1,52,42,true],[6,66,65,true],[2,66,43,false],[3,36,65,false],[4,52,65,false]]){
@@ -169,14 +169,18 @@ async function experiments(n) {
     await mission('door-next');await page.locator('[data-prompt-choice="other"]').click();await mission('flip');await idle();await put('probe',48,53);await idle();
     assert.equal((await save()).activities[5].values.doorPullOpen,true);
   }
-  if(n===6){for(let i=0;i<2;i++)await put('ring'+i,50,71-i*15);await mission('check');await wait(750);assert.equal(await page.locator('[data-action="complete"]').isEnabled(),false);
-    // Since 2026-12-26 a wrong ring test closes the flip until the rings were turned once in 3D.
-    // The ring test settles for about a second before it shows the result.
-    await page.waitForFunction(()=>document.querySelectorAll('.ring-flip:disabled').length>0,null,{timeout:5000});
-    assert.equal(await page.locator('.ring-flip').nth(1).isDisabled(),true,'a wrong ring test closes the flip');
-    await lockShot('rings','[data-mission="view3d"]');await mission('view3d');await page.locator('.view3d-dialog').waitFor();await page.locator('.modal-backdrop .modal-close').first().click();
-    await page.locator('.ring-flip:not(:disabled)').first().waitFor();
-    await page.locator('.ring-flip').nth(1).click();await mission('check');await wait(750);await mission('next');await page.locator('.ring-flip').nth(1).click();await mission('check');await wait(750);}
+  if(n===6){
+    assert.equal(await page.locator('.puzzle-crisis, [data-drag], [data-mission="check"]').count(),0);
+    const next=page.locator('[data-action="complete"]');
+    assert.equal(await next.isEnabled(),false);
+    await mission('ring-tap');
+    await page.locator('.ring-bench[data-lift="1"]').waitFor();
+    assert.equal(await next.isEnabled(),false);
+    await mission('turn-ring');
+    await page.locator('.ring-bench[data-lift="2"]').waitFor();
+    assert.equal(await next.isEnabled(),true);
+    await mission('view3d');await page.locator('.view3d-dialog').waitFor();await page.locator('.modal-backdrop .modal-close').first().click();
+  }
   if(n===7){
     await put('cleaner',77,74);await wait(100);assert.match(await page.locator('.mission-feedback').textContent(),/너무 멀어/);
     await put('cleaner',30,48);await wait(160);

@@ -34,10 +34,6 @@
   #app .puzzle-crisis-card { animation: none; }
 }
 
-#app .puzzle-platform { position:absolute; z-index:2; display:flex; align-items:flex-end; transform:translate(-50%,-100%); pointer-events:none; width:17%; }
-#app .puzzle-platform .mascot { width:50%!important; height:auto!important; aspect-ratio:3/4; }
-#app .puzzle-platform > span:last-child { position:absolute; left:-10%; right:-10%; bottom:0; height:10px; border:2px solid #765332; border-radius:5px; background:#d9b477; }
-
 body.quest-mode #app .plaza-puzzle {
   display:grid; grid-template-rows:auto minmax(0,1fr) auto; width:100%; height:100dvh;
   padding:0; background:linear-gradient(#132c33a0,#132c3314 52%,#132c3366),url('/assets/quest/stage-plaza-device.webp') center / cover;
@@ -84,13 +80,4 @@ body.quest-mode #app #plaza-experiment .mission-board > .mission-feedback:empty 
   #app .plaza-puzzle h1 { font-size:20px; }
   body.quest-mode #app #plaza-experiment .mission-board { border-radius:9px; }
 }
-#app .puzzle-platform { transition:left .45s ease; }
-body.quest-mode #app .quest-activity:has(.screen-6 .puzzle-platform) > [data-action="complete"]:disabled {
-  display: inline-flex;
-}
-body.quest-mode #app .screen-6 .mission-board:has(.puzzle-platform.is-crossed) > .mission-3d {
-  left:24%; right:auto; top:62%; bottom:auto; transform:none;
-}
-@media(prefers-reduced-motion:reduce) { #app .puzzle-platform { transition:none; } }
-
 body.quest-mode #app #plaza-experiment .canvas-hit { min-width:64px; min-height:44px; }

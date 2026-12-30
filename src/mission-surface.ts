@@ -111,7 +111,7 @@ export class Surface {
     mat.fillStyle='#fff9eb73';mat.strokeStyle='#c5ac7699';mat.lineWidth=2;
     const wide=(this.n===8||this.n===9||this.n===10)&&this.c.root.querySelector('.bench-wide');
     mat.beginPath();
-    if(this.n===6&&this.a.values.puzzleRevision===2)mat.roundRect(166,207,948,398,26);
+    if(this.n===6){mat.fillStyle='#fff8e6b8';mat.roundRect(142,156,996,437,32);}
     else if(wide)mat.roundRect(30,108,1220,480,26);
     else mat.roundRect(128,226,1080,384,26);
     mat.fill();mat.shadowBlur=0;mat.shadowOffsetY=0;mat.stroke();mat.restore();
